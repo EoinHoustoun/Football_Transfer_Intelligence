@@ -50,8 +50,8 @@ Total player pool: ~4,000 candidates across 8 leagues.
 ## Setup
 
 ```bash
-git clone https://github.com/EoinHoustoun/Football_Transfer_Agent.git
-cd Football_Transfer_Agent
+git clone https://github.com/EoinHoustoun/Football_Transfer_Intelligence.git
+cd Football_Transfer_Intelligence
 pip install -r requirements.txt
 python3 app.py    # starts Flask on http://localhost:4003
 ```
