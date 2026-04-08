@@ -1,0 +1,3960 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Transfer Scout</title>
+<script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+<style>
+  :root {
+    --bg: #0f1117;
+    --card: #1c2030;
+    --card2: #242840;
+    --accent: #34d399;
+    --accent2: #60a5fa;
+    --warn: #f87171;
+    --muted: #8b95a7;
+    --text: #f0f2f5;
+    --border: #313755;
+    --gold: #fbbf24;
+    --winger: #fb923c;
+    --striker: #f87171;
+  }
+
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: 'Inter', system-ui, sans-serif;
+    min-height: 100vh;
+  }
+
+  /* ── Main tab nav ── */
+  .tab-nav {
+    display: flex;
+    gap: 4px;
+    border-bottom: 2px solid var(--border);
+    margin-bottom: 24px;
+    flex-wrap: wrap;
+  }
+  .tab-btn {
+    background: none;
+    border: none;
+    color: var(--muted);
+    font-size: 14px;
+    font-weight: 600;
+    padding: 10px 20px;
+    cursor: pointer;
+    border-bottom: 2px solid transparent;
+    margin-bottom: -2px;
+    border-radius: 6px 6px 0 0;
+    transition: color .15s, border-color .15s;
+  }
+  .tab-btn:hover { color: var(--text); }
+  .tab-btn.active { color: var(--accent); border-bottom-color: var(--accent); }
+
+  /* ── Sub-tab nav ── */
+  .sub-tab-nav {
+    display: flex;
+    gap: 6px;
+    margin-bottom: 20px;
+    flex-wrap: wrap;
+  }
+  .sub-tab-btn {
+    background: var(--card2);
+    border: 1px solid var(--border);
+    color: var(--muted);
+    font-size: 12px;
+    font-weight: 600;
+    padding: 6px 16px;
+    border-radius: 20px;
+    cursor: pointer;
+    transition: all .15s;
+  }
+  .sub-tab-btn.active { background: var(--accent); color: #0f1117; border-color: var(--accent); }
+
+  /* ── Squad view ── */
+  .squad-layout {
+    display: grid;
+    grid-template-columns: 1fr 320px;
+    gap: 24px;
+    align-items: start;
+  }
+  @media (max-width: 900px) { .squad-layout { grid-template-columns: 1fr; } }
+  .squad-pitch-outer {
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: 16px;
+    padding: 20px;
+  }
+  .squad-sidebar {
+    display: flex;
+    flex-direction: column;
+    gap: 20px;
+  }
+  .squad-bench-card, .squad-improve-card {
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: 14px;
+    padding: 16px;
+  }
+  .bench-player {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 8px 0;
+    border-bottom: 1px solid var(--border);
+    font-size: 12px;
+  }
+  .bench-player:last-child { border-bottom: none; }
+  .bench-pos-dot {
+    width: 28px;
+    height: 28px;
+    border-radius: 50%;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 9px;
+    font-weight: 800;
+    flex-shrink: 0;
+    color: #0f1117;
+  }
+  .bench-name { flex: 1; font-weight: 600; font-size: 13px; }
+  .bench-stats { font-size: 10px; color: var(--muted); }
+  .sell-chip {
+    font-size: 9px; font-weight: 700; padding: 2px 6px; border-radius: 4px;
+    white-space: nowrap;
+  }
+  .sell-chip-sell  { background: rgba(248,113,113,.2); color: #f87171; }
+  .sell-chip-consider { background: rgba(251,191,36,.15); color: #fbbf24; }
+  .sell-chip-keep  { background: rgba(52,211,153,.12); color: #34d399; }
+  .improve-card-item {
+    padding: 10px 0;
+    border-bottom: 1px solid var(--border);
+    font-size: 12px;
+  }
+  .improve-card-item:last-child { border-bottom: none; }
+  .improve-name { font-weight: 700; font-size: 13px; margin-bottom: 2px; }
+  .improve-meta { color: var(--muted); font-size: 11px; }
+
+  header {
+    border-bottom: 1px solid var(--border);
+    padding: 18px 32px;
+    display: flex;
+    align-items: center;
+    gap: 12px;
+  }
+  header .logo { font-size: 22px; font-weight: 800; letter-spacing: -0.5px; }
+  header .logo span { color: var(--accent); }
+  header .sub { color: var(--muted); font-size: 13px; }
+
+  main { max-width: 1100px; margin: 0 auto; padding: 32px 24px; }
+
+  /* ── Step card ── */
+  .step-card {
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: 14px;
+    padding: 28px;
+    margin-bottom: 24px;
+  }
+  .step-label {
+    font-size: 11px;
+    font-weight: 700;
+    letter-spacing: 1.5px;
+    text-transform: uppercase;
+    color: var(--accent);
+    margin-bottom: 8px;
+  }
+  .step-title {
+    font-size: 18px;
+    font-weight: 700;
+    margin-bottom: 20px;
+  }
+
+  /* ── Selects / inputs ── */
+  select, input[type="number"] {
+    background: var(--card2);
+    border: 1px solid var(--border);
+    color: var(--text);
+    padding: 10px 14px;
+    border-radius: 8px;
+    font-size: 14px;
+    outline: none;
+    appearance: none;
+  }
+  select:focus, input[type="number"]:focus {
+    border-color: var(--accent);
+  }
+  select { width: 280px; cursor: pointer; }
+
+  button {
+    cursor: pointer;
+    border: none;
+    border-radius: 8px;
+    font-size: 14px;
+    font-weight: 600;
+    padding: 10px 22px;
+    transition: opacity .15s;
+  }
+  button:hover { opacity: .85; }
+  button:disabled { opacity: .4; cursor: not-allowed; }
+  .btn-primary { background: var(--accent); color: #0f1117; }
+  .btn-secondary { background: var(--accent2); color: #0f1117; }
+
+  /* ── Position override buttons ── */
+  .pos-override-btn {
+    padding: 7px 16px;
+    border-radius: 8px;
+    font-size: 13px;
+    font-weight: 600;
+    background: var(--card2);
+    border: 1px solid var(--border);
+    color: var(--text);
+    cursor: pointer;
+    transition: border-color .15s, background .15s;
+  }
+  .pos-override-btn:hover { border-color: var(--accent2); }
+  .pos-override-btn.active {
+    background: rgba(74,222,128,.15);
+    border-color: var(--accent);
+    color: var(--accent);
+  }
+  .pos-override-btn.auto-detected {
+    border-style: dashed;
+  }
+  .pos-override-btn.cant-sign-active {
+    background: rgba(248,113,113,.15);
+    border-color: #f87171;
+    color: #f87171;
+  }
+  .player-card.excluded-player {
+    opacity: 0.45;
+    filter: grayscale(60%);
+  }
+
+  .row { display: flex; gap: 12px; align-items: center; flex-wrap: wrap; }
+
+  /* ── Overview stats ── */
+  .stat-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(140px, 1fr));
+    gap: 12px;
+    margin-bottom: 24px;
+  }
+  .stat-box {
+    background: var(--card2);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 14px 16px;
+  }
+  .stat-box .val {
+    font-size: 24px;
+    font-weight: 800;
+    line-height: 1;
+  }
+  .stat-box .lbl { font-size: 11px; color: var(--muted); margin-top: 4px; }
+
+  .badge {
+    display: inline-block;
+    padding: 4px 12px;
+    border-radius: 999px;
+    font-size: 12px;
+    font-weight: 700;
+    letter-spacing: .5px;
+  }
+  .badge-warn  { background: rgba(248,113,113,.15); color: var(--warn); border: 1px solid var(--warn); }
+  .badge-ok    { background: rgba(74,222,128,.15);  color: var(--accent); border: 1px solid var(--accent); }
+  .badge-blue  { background: rgba(96,165,250,.15);  color: var(--accent2); border: 1px solid var(--accent2); }
+
+  /* ── Weakness verdict ── */
+  .verdict {
+    display: flex;
+    align-items: center;
+    gap: 16px;
+    background: var(--card2);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 16px 20px;
+    margin-bottom: 20px;
+  }
+  .verdict .icon { font-size: 28px; }
+  .verdict .vtitle { font-weight: 700; font-size: 15px; }
+  .verdict .vdesc  { font-size: 13px; color: var(--muted); margin-top: 3px; }
+
+  /* ── Position cards ── */
+  .pos-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+    gap: 12px;
+    margin-bottom: 24px;
+  }
+  .pos-card {
+    background: var(--card2);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 16px;
+    position: relative;
+  }
+  .pos-card.priority {
+    border-color: var(--warn);
+    box-shadow: 0 0 0 1px var(--warn);
+  }
+  .pos-card .pos-name { font-weight: 700; margin-bottom: 10px; font-size: 14px; }
+  .pos-card .metric { display: flex; justify-content: space-between; font-size: 12px; margin-bottom: 5px; }
+  .pos-card .metric .mk { color: var(--muted); }
+  .pos-card .metric .mv { font-weight: 600; }
+
+  /* progress bar */
+  .bar-wrap { background: var(--bg); border-radius: 999px; height: 4px; margin: 2px 0 8px; }
+  .bar-fill  { border-radius: 999px; height: 4px; background: var(--accent); }
+  .bar-fill.red { background: var(--warn); }
+
+  .priority-tag {
+    position: absolute;
+    top: 10px; right: 10px;
+    font-size: 10px;
+    font-weight: 700;
+    color: var(--warn);
+    letter-spacing: .5px;
+    text-transform: uppercase;
+  }
+
+  /* ── Chart ── */
+  .chart-wrap {
+    background: var(--card2);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 20px;
+    margin-bottom: 20px;
+    max-width: 380px;
+  }
+  .chart-wrap canvas { max-height: 250px; }
+
+  .two-col { display: flex; gap: 20px; flex-wrap: wrap; align-items: flex-start; }
+  .two-col .left { flex: 0 0 380px; }
+  .two-col .right { flex: 1; min-width: 260px; }
+
+  /* ── Player cards ── */
+  .player-list { display: flex; flex-direction: column; gap: 10px; }
+  .player-card {
+    background: var(--card2);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 14px 18px;
+    display: flex;
+    gap: 16px;
+    align-items: center;
+    flex-wrap: wrap;
+  }
+  .player-card .rank {
+    font-size: 18px;
+    font-weight: 800;
+    color: var(--muted);
+    width: 28px;
+    text-align: center;
+    flex-shrink: 0;
+  }
+  .player-card .rank.gold   { color: #fbbf24; }
+  .player-card .rank.silver { color: #9ca3af; }
+  .player-card .rank.bronze { color: #d97706; }
+  .player-info { flex: 1; min-width: 160px; }
+  .player-info .pname { font-weight: 700; font-size: 15px; }
+  .player-info .pteam { font-size: 12px; color: var(--muted); margin-top: 2px; }
+  .player-stats { display: flex; gap: 16px; flex-wrap: wrap; }
+  .pstat { text-align: center; }
+  .pstat .sv { font-weight: 700; font-size: 15px; }
+  .pstat .sl { font-size: 10px; color: var(--muted); }
+
+  /* ── Fit score panel ── */
+  .fit-score {
+    font-size: 22px;
+    font-weight: 800;
+    color: var(--accent);
+    min-width: 62px;
+    text-align: right;
+    flex-shrink: 0;
+  }
+  .fit-score .fsl  { font-size: 10px; color: var(--muted); font-weight: 400; }
+  .fit-score .raw-score {
+    font-size: 11px;
+    color: var(--muted);
+    font-weight: 400;
+    border-top: 1px solid var(--border);
+    margin-top: 3px;
+    padding-top: 3px;
+  }
+
+  /* ── Age badge ── */
+  .age-badge {
+    display: inline-block;
+    padding: 2px 7px;
+    border-radius: 4px;
+    font-size: 11px;
+    font-weight: 700;
+    margin-left: 6px;
+    vertical-align: middle;
+  }
+  .age-young  { background: rgba(74,222,128,.2);  color: var(--accent); }
+  .age-prime  { background: rgba(229,231,235,.1); color: var(--text);   }
+  .age-senior { background: rgba(245,158,11,.2);  color: #f59e0b;       }
+  .age-old    { background: rgba(248,113,113,.2); color: var(--warn);   }
+  .age-unk    { background: rgba(107,114,128,.2); color: var(--muted);  }
+
+  .league-badge {
+    display: inline-block;
+    padding: 2px 8px;
+    border-radius: 4px;
+    font-size: 10px;
+    font-weight: 700;
+    letter-spacing: .4px;
+    margin-left: 6px;
+  }
+  .lg-EPL        { background: rgba(96,165,250,.2); color: #60a5fa; }
+  .lg-La_liga    { background: rgba(251,191,36,.2);  color: #fbbf24; }
+  .lg-Bundesliga { background: rgba(248,113,113,.2); color: #f87171; }
+  .lg-Serie_A    { background: rgba(167,139,250,.2); color: #a78bfa; }
+  .lg-Ligue_1    { background: rgba(74,222,128,.2);  color: #4ade80; }
+
+  .tm-value { color: var(--accent); font-weight: 700; }
+  .tm-na    { color: var(--muted);  font-style: italic; font-size: 12px; }
+
+  .contract-badge {
+    display: inline-block;
+    padding: 2px 8px;
+    border-radius: 4px;
+    font-size: 10px;
+    font-weight: 700;
+    margin-left: 6px;
+  }
+  .contract-urgent  { background: rgba(248,113,113,.2); color: var(--warn);   }
+  .contract-soon    { background: rgba(245,158,11,.2);  color: #f59e0b;       }
+  .contract-medium  { background: rgba(96,165,250,.2);  color: var(--accent2);}
+  .contract-long    { background: rgba(74,222,128,.2);  color: var(--accent); }
+  .contract-expired { background: rgba(248,113,113,.4); color: var(--warn); font-style:italic; }
+
+  /* ── Injury risk badge ── */
+  .injury-badge {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    padding: 2px 8px;
+    border-radius: 4px;
+    font-size: 10px;
+    font-weight: 700;
+    margin-left: 6px;
+  }
+  .inj-low      { background: rgba(74,222,128,.15);  color: var(--accent); }
+  .inj-moderate { background: rgba(245,158,11,.2);   color: #f59e0b; }
+  .inj-high     { background: rgba(248,113,113,.2);  color: var(--warn); }
+  .inj-veryhigh { background: rgba(248,113,113,.35); color: var(--warn); font-style:italic; }
+  .inj-unknown  { background: rgba(107,114,128,.15); color: var(--muted); }
+
+  .info-note {
+    font-size: 12px;
+    color: var(--muted);
+    padding: 8px 12px;
+    background: var(--card2);
+    border-radius: 6px;
+    border-left: 3px solid var(--accent2);
+    margin-bottom: 14px;
+  }
+
+  /* ── Scouting report ── */
+  .scout-report {
+    background: var(--card2);
+    border: 1px solid var(--border);
+    border-left: 4px solid var(--accent);
+    border-radius: 8px;
+    padding: 14px 18px;
+    font-size: 13px;
+    font-style: italic;
+    color: var(--text);
+    line-height: 1.6;
+    margin-bottom: 16px;
+  }
+
+  /* ── Last 10 form block ── */
+  .form-block {
+    background: var(--card2);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 12px 16px;
+    display: flex;
+    gap: 16px;
+    align-items: center;
+    flex-wrap: wrap;
+  }
+  .form-wdl {
+    display: flex;
+    gap: 6px;
+  }
+  .form-wdl span {
+    width: 26px; height: 26px;
+    border-radius: 6px;
+    font-size: 12px;
+    font-weight: 800;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
+  .form-w { background: rgba(74,222,128,.2);  color: var(--accent); }
+  .form-d { background: rgba(229,231,235,.1); color: var(--text);   }
+  .form-l { background: rgba(248,113,113,.2); color: var(--warn);   }
+  .form-stat { text-align:center; font-size:12px; }
+  .form-stat .fv { font-weight:800; font-size:15px; }
+  .form-stat .fl { color: var(--muted); font-size:10px; }
+  .form-divider { width:1px; height:32px; background:var(--border); flex-shrink:0; }
+
+  /* ── Loader ── */
+  .loader { display: flex; align-items: center; gap: 10px; color: var(--muted); font-size: 14px; }
+  .spinner {
+    width: 18px; height: 18px;
+    border: 2px solid var(--border);
+    border-top-color: var(--accent);
+    border-radius: 50%;
+    animation: spin .8s linear infinite;
+  }
+  @keyframes spin { to { transform: rotate(360deg); } }
+
+  .hidden { display: none !important; }
+  .error-msg { color: var(--warn); font-size: 13px; padding: 8px 0; }
+  .section-title { font-size: 13px; font-weight: 700; color: var(--muted); text-transform: uppercase; letter-spacing: 1px; margin-bottom: 12px; }
+
+  /* ── Form trend ── */
+  .form-badge {
+    display: inline-flex; align-items: center; gap: 3px;
+    font-size: 10px; font-weight: 700; padding: 2px 7px; border-radius: 4px;
+  }
+  .form-improving { background: rgba(74,222,128,.15); color: #4ade80; }
+  .form-declining { background: rgba(248,113,113,.15); color: #f87171; }
+  .form-stable    { background: rgba(107,114,128,.12); color: var(--muted); }
+
+  /* ── Trajectory badges (year-on-year comparison) ── */
+  .traj-badge {
+    display: inline-flex; align-items: center; gap: 2px;
+    font-size: 10px; font-weight: 700; padding: 2px 6px; border-radius: 4px;
+    margin-left: 4px; letter-spacing: .3px;
+  }
+  .traj-rising   { background: rgba(99,179,237,.18); color: #63b3ed; }
+  .traj-stable   { background: rgba(107,114,128,.12); color: var(--muted); }
+  .traj-declining { background: rgba(248,113,113,.12); color: #f87171; }
+
+  /* ── Similar players modal ── */
+  #similarModal {
+    display: none; position: fixed; inset: 0;
+    background: rgba(0,0,0,.75); z-index: 200;
+    align-items: center; justify-content: center;
+  }
+  #similarModal.open { display: flex; }
+  .similar-modal-inner {
+    background: var(--card); border: 1px solid var(--border); border-radius: 16px;
+    padding: 28px 32px; max-width: 700px; width: 95%; max-height: 88vh; overflow-y: auto;
+  }
+  .similar-row {
+    display: flex; align-items: center; gap: 14px;
+    padding: 10px 0; border-bottom: 1px solid var(--border);
+  }
+  .similar-row:last-child { border-bottom: none; }
+  .sim-pct {
+    width: 44px; height: 44px; border-radius: 50%; flex-shrink: 0;
+    display: flex; align-items: center; justify-content: center;
+    font-size: 13px; font-weight: 800; border: 2px solid var(--accent2);
+    color: var(--accent2);
+  }
+  .sim-bar-wrap { flex: 1; }
+  .sim-name { font-weight: 700; font-size: 14px; margin-bottom: 2px; }
+  .sim-team { font-size: 11px; color: var(--muted); margin-bottom: 4px; }
+  .sim-stats { display: flex; gap: 10px; flex-wrap: wrap; }
+  .sim-stat  { font-size: 11px; }
+  .sim-stat .sv { font-weight: 700; color: var(--accent2); }
+  .sim-stat .sl { color: var(--muted); }
+  .sim-val { font-size: 12px; font-weight: 700; color: var(--accent); flex-shrink: 0; }
+
+  /* ── Playing style ── */
+  .style-card {
+    display: flex; align-items: flex-start; gap: 16px;
+    background: var(--card2); border: 1px solid var(--border);
+    border-radius: 12px; padding: 18px 20px; margin-bottom: 20px;
+  }
+  .style-icon { font-size: 32px; flex-shrink: 0; }
+  .style-name { font-size: 17px; font-weight: 800; margin-bottom: 4px; }
+  .style-desc { font-size: 13px; color: var(--muted); margin-bottom: 10px; }
+  .style-metrics { display: flex; gap: 16px; flex-wrap: wrap; }
+  .style-metric { font-size: 12px; }
+  .style-metric .smv { font-weight: 700; color: var(--accent2); }
+  .style-metric .sml { color: var(--muted); }
+  .style-fit-bar {
+    width: 100%; height: 4px; background: var(--card2);
+    border-radius: 999px; overflow: hidden; margin-top: 4px;
+  }
+  .style-fit-fill { height: 100%; border-radius: 999px; background: var(--accent2); }
+  .style-fit-badge {
+    display: inline-block; font-size: 11px; font-weight: 700;
+    padding: 2px 7px; border-radius: 4px;
+    background: rgba(96,165,250,.15); color: #60a5fa;
+  }
+  .style-weights-note {
+    font-size: 11px; color: var(--muted); font-style: italic;
+    margin-bottom: 6px;
+  }
+  .cal-row {
+    font-size: 11px; color: var(--muted); margin-bottom: 10px;
+    display: flex; align-items: center; gap: 8px; flex-wrap: wrap;
+  }
+  .cal-badge {
+    display: inline-flex; align-items: center; gap: 4px;
+    background: rgba(52,211,153,.1); border: 1px solid rgba(52,211,153,.25);
+    color: #34d399; font-size: 10px; font-weight: 700;
+    padding: 2px 7px; border-radius: 4px; letter-spacing: .3px;
+  }
+  .cal-detail-toggle {
+    font-size: 10px; color: var(--accent2); cursor: pointer;
+    text-decoration: underline; text-underline-offset: 2px;
+  }
+  .cal-detail-panel {
+    display: none; margin-top: 8px; padding: 10px 14px;
+    background: var(--card2); border: 1px solid var(--border);
+    border-radius: 8px; font-size: 11px;
+  }
+  .cal-detail-panel.open { display: block; }
+  .cal-weight-row {
+    display: flex; align-items: center; gap: 8px; margin-bottom: 6px;
+  }
+  .cal-weight-row:last-child { margin-bottom: 0; }
+  .cal-weight-label { width: 110px; color: var(--muted); flex-shrink: 0; }
+  .cal-weight-bar-wrap {
+    flex: 1; height: 6px; background: rgba(255,255,255,.07);
+    border-radius: 3px; overflow: hidden; min-width: 60px;
+  }
+  .cal-weight-bar { height: 100%; border-radius: 3px; background: #34d399; }
+  .cal-weight-pct { width: 32px; text-align: right; font-weight: 700; color: var(--accent2); flex-shrink: 0; }
+  .cal-weight-ci  { width: 80px; color: var(--muted); font-size: 10px; flex-shrink: 0; }
+
+  /* ── Model info modal ── */
+  #modelInfoModal {
+    display: none; position: fixed; inset: 0; z-index: 1100;
+    background: rgba(0,0,0,.7); align-items: center; justify-content: center;
+  }
+  #modelInfoModal.open { display: flex; }
+  .mi-panel {
+    background: var(--card); border: 1px solid var(--border); border-radius: 14px;
+    padding: 28px 32px; max-width: 580px; width: 90vw; max-height: 85vh; overflow-y: auto;
+  }
+  .mi-title { font-size: 16px; font-weight: 700; margin-bottom: 18px; }
+  .mi-section { margin-bottom: 18px; }
+  .mi-section-label {
+    font-size: 10px; text-transform: uppercase; letter-spacing: 1px;
+    color: var(--muted); margin-bottom: 8px;
+  }
+  .mi-stat-row {
+    display: flex; justify-content: space-between; align-items: center;
+    padding: 5px 0; border-bottom: 1px solid rgba(255,255,255,.05); font-size: 13px;
+  }
+  .mi-stat-row:last-child { border-bottom: none; }
+  .mi-stat-val { font-weight: 700; color: var(--accent2); }
+  .mi-bar-row {
+    display: flex; align-items: center; gap: 8px; margin-bottom: 5px; font-size: 12px;
+  }
+  .mi-bar-label { width: 110px; color: var(--muted); flex-shrink: 0; }
+  .mi-bar-wrap { flex: 1; height: 5px; background: rgba(255,255,255,.07); border-radius: 3px; overflow: hidden; }
+  .mi-bar-fill { height: 100%; border-radius: 3px; background: var(--accent2); }
+  .mi-bar-val { width: 36px; text-align: right; font-weight: 600; color: var(--text); flex-shrink: 0; }
+  .mi-r2-badge {
+    display: inline-flex; align-items: center; gap: 6px;
+    background: rgba(96,165,250,.12); border: 1px solid rgba(96,165,250,.25);
+    border-radius: 6px; padding: 4px 10px; font-size: 12px; font-weight: 700; color: #60a5fa;
+  }
+  .mi-trigger {
+    font-size: 11px; color: var(--muted); cursor: pointer;
+    text-decoration: none; border: 1px solid var(--border);
+    border-radius: 4px; padding: 3px 8px; white-space: nowrap;
+  }
+  .mi-trigger:hover { color: var(--text); border-color: var(--accent2); }
+
+  /* ── Comparison ── */
+  #compBar {
+    position: fixed; bottom: 0; left: 0; right: 0;
+    background: var(--card); border-top: 2px solid var(--accent2);
+    padding: 12px 28px; display: flex; align-items: center; gap: 14px;
+    z-index: 100; transform: translateY(100%); transition: transform .2s ease;
+    box-shadow: 0 -4px 20px rgba(0,0,0,.4);
+  }
+  #compBar.visible { transform: translateY(0); }
+  .comp-chip {
+    background: var(--card2); border: 1px solid var(--border);
+    border-radius: 20px; padding: 4px 12px; font-size: 13px; font-weight: 600;
+    display: flex; align-items: center; gap: 6px;
+  }
+  .comp-chip button { background: none; border: none; color: var(--muted);
+    font-size: 16px; cursor: pointer; padding: 0; line-height: 1; }
+  .comp-chip button:hover { color: var(--warn); }
+
+  #compModal {
+    display: none; position: fixed; inset: 0;
+    background: rgba(0,0,0,.75); z-index: 200;
+    align-items: center; justify-content: center;
+  }
+  #compModal.open { display: flex; }
+  .comp-modal-inner {
+    background: var(--card); border: 1px solid var(--border); border-radius: 16px;
+    padding: 28px 32px; max-width: 860px; width: 95%; max-height: 90vh; overflow-y: auto;
+  }
+  .comp-table { width: 100%; border-collapse: collapse; font-size: 13px; margin-top: 16px; }
+  .comp-table th {
+    padding: 7px 12px; text-align: left; font-size: 10px; font-weight: 700;
+    letter-spacing: 1px; text-transform: uppercase; color: var(--muted);
+    border-bottom: 1px solid var(--border);
+  }
+  .comp-table td { padding: 9px 12px; border-bottom: 1px solid var(--border); font-weight: 600; }
+  .comp-table td.winner { color: var(--accent); font-weight: 800; }
+  .comp-table td.loser  { color: var(--muted); opacity: .7; }
+  .comp-checkbox { width: 17px; height: 17px; accent-color: var(--accent2); cursor: pointer; flex-shrink:0; }
+
+  /* ── History ── */
+  .history-entry {
+    border: 1px solid var(--border); border-radius: 10px;
+    padding: 14px 18px; margin-bottom: 12px; background: var(--card2);
+  }
+  .history-entry-header { display: flex; gap: 12px; align-items: center; margin-bottom: 10px; font-size: 13px; }
+  .history-entry-header .hdate { color: var(--muted); font-size: 11px; }
+  .history-picks { display: flex; flex-wrap: wrap; gap: 8px; }
+  .history-pick {
+    background: var(--bg); border: 1px solid var(--border); border-radius: 6px;
+    padding: 5px 11px; font-size: 12px; font-weight: 600;
+    display: flex; align-items: center; gap: 6px;
+  }
+  .history-pick .epl-check { color: var(--accent); }
+  .history-empty { color: var(--muted); font-size: 13px; padding: 8px 0; }
+
+  /* ── Sell table ── */
+  .sell-table { width: 100%; border-collapse: collapse; font-size: 13px; }
+  .sell-table th {
+    text-align: left; font-size: 10px; font-weight: 700; letter-spacing: 1px;
+    text-transform: uppercase; color: var(--muted);
+    padding: 6px 10px; border-bottom: 1px solid var(--border);
+  }
+  .sell-table td { padding: 8px 10px; border-bottom: 1px solid var(--border); vertical-align: middle; }
+  .sell-table tr:last-child td { border-bottom: none; }
+  .sell-table tr:hover td { background: var(--card2); }
+  .sell-table input[type="checkbox"] { width: 16px; height: 16px; cursor: pointer; accent-color: var(--accent); }
+  .sell-badge { display: inline-block; padding: 2px 8px; border-radius: 4px; font-size: 11px; font-weight: 700; }
+  .sell-good    { background: rgba(74,222,128,.15); color: #4ade80; }
+  .sell-consider{ background: rgba(251,191,36,.12); color: #fbbf24; }
+  .sell-keep    { background: rgba(107,114,128,.15); color: var(--muted); }
+
+  /* ── Squad planner ── */
+  .strategy-grid {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+  }
+  .strategy-card {
+    background: var(--card2);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 18px 20px;
+  }
+  .strategy-card.best {
+    border-color: var(--accent);
+    box-shadow: 0 0 0 1px var(--accent);
+  }
+  .strategy-header {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    margin-bottom: 14px;
+  }
+  .strategy-rank {
+    font-size: 20px;
+    font-weight: 800;
+    color: var(--muted);
+    width: 28px;
+    flex-shrink: 0;
+  }
+  .strategy-rank.gold { color: #fbbf24; }
+  .strategy-title {
+    flex: 1;
+    font-weight: 700;
+    font-size: 15px;
+  }
+  .strategy-gain {
+    font-size: 13px;
+    color: var(--accent);
+    font-weight: 700;
+  }
+  .strategy-picks {
+    display: flex;
+    gap: 10px;
+    flex-wrap: wrap;
+  }
+  .pick-card {
+    background: var(--bg);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 10px 14px;
+    flex: 1;
+    min-width: 160px;
+  }
+  .pick-pos {
+    font-size: 10px;
+    font-weight: 700;
+    letter-spacing: 1px;
+    text-transform: uppercase;
+    color: var(--accent2);
+    margin-bottom: 4px;
+  }
+  .pick-name { font-weight: 700; font-size: 14px; margin-bottom: 2px; }
+  .pick-team { font-size: 11px; color: var(--muted); margin-bottom: 6px; }
+  .pick-budget {
+    font-size: 12px;
+    font-weight: 700;
+    color: var(--accent);
+  }
+  .pick-fit {
+    font-size: 11px;
+    color: var(--muted);
+    margin-top: 2px;
+  }
+  .alloc-bar {
+    display: flex;
+    gap: 3px;
+    margin-bottom: 6px;
+    height: 14px;
+    border-radius: 6px;
+    overflow: hidden;
+    background: rgba(255,255,255,0.05);
+    border: 1px solid rgba(255,255,255,0.12);
+    padding: 2px;
+  }
+  .alloc-segment { height: 100%; border-radius: 3px; flex-shrink: 0; }
+  .alloc-remainder { height: 100%; border-radius: 3px; background: transparent; flex-shrink: 0; }
+
+  /* slider */
+  input[type="range"] {
+    -webkit-appearance: none;
+    width: 200px;
+    height: 4px;
+    background: var(--card2);
+    border-radius: 999px;
+    outline: none;
+  }
+  input[type="range"]::-webkit-slider-thumb {
+    -webkit-appearance: none;
+    width: 16px; height: 16px;
+    border-radius: 50%;
+    background: var(--accent);
+    cursor: pointer;
+  }
+  .budget-display { font-weight: 800; font-size: 20px; color: var(--accent); min-width: 60px; }
+
+  /* ── Hero section ── */
+  .hero {
+    background: linear-gradient(135deg, #0f1117 0%, #1a1d27 50%, #0f1117 100%);
+    border: 1px solid var(--border);
+    border-radius: 16px;
+    padding: 48px 40px;
+    margin-bottom: 28px;
+    position: relative;
+    overflow: hidden;
+    text-align: center;
+  }
+  .hero::before {
+    content: '';
+    position: absolute;
+    top: -60px; right: -60px;
+    width: 240px; height: 240px;
+    background: radial-gradient(circle, rgba(74,222,128,0.08) 0%, transparent 70%);
+    pointer-events: none;
+  }
+  .hero::after {
+    content: '';
+    position: absolute;
+    bottom: -60px; left: -60px;
+    width: 200px; height: 200px;
+    background: radial-gradient(circle, rgba(96,165,250,0.06) 0%, transparent 70%);
+    pointer-events: none;
+  }
+  .hero-title {
+    font-size: 42px;
+    font-weight: 900;
+    letter-spacing: -1.5px;
+    line-height: 1;
+    margin-bottom: 12px;
+  }
+  .hero-title span { color: var(--accent); }
+  .hero-tag {
+    font-size: 15px;
+    color: var(--muted);
+    margin-bottom: 32px;
+    max-width: 480px;
+    margin-left: auto;
+    margin-right: auto;
+  }
+  .hero-stats {
+    display: flex;
+    justify-content: center;
+    gap: 40px;
+    flex-wrap: wrap;
+  }
+  .hero-stat { text-align: center; }
+  .hero-stat .hv { font-size: 28px; font-weight: 800; color: var(--accent2); }
+  .hero-stat .hl { font-size: 11px; color: var(--muted); text-transform: uppercase; letter-spacing: 1px; margin-top: 2px; }
+
+  /* ── Team crest + themed header ── */
+  #teamCrest {
+    height: 36px; width: 36px;
+    object-fit: contain;
+    display: none;
+    transition: opacity 0.3s;
+    filter: drop-shadow(0 0 6px rgba(0,0,0,0.5));
+  }
+  .team-theme-banner {
+    height: 3px;
+    width: 100%;
+    border-radius: 999px;
+    margin-top: 4px;
+    transition: background 0.4s;
+    background: var(--border);
+  }
+
+  /* ── Card entry animation ── */
+  @keyframes cardSlideIn {
+    from { opacity: 0; transform: translateY(16px); }
+    to   { opacity: 1; transform: translateY(0); }
+  }
+  .player-card {
+    animation: cardSlideIn 0.35s ease forwards;
+    opacity: 0;
+  }
+
+  /* ── Player photo ── */
+  .player-photo-wrap {
+    width: 52px; height: 52px;
+    border-radius: 50%;
+    overflow: hidden;
+    flex-shrink: 0;
+    background: var(--card2);
+    border: 2px solid var(--border);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 18px;
+    font-weight: 700;
+    color: var(--muted);
+  }
+  .player-photo-wrap img {
+    width: 100%; height: 100%;
+    object-fit: cover;
+  }
+
+  /* ── Pitch visualiser ── */
+  .pitch-wrap {
+    display: flex;
+    gap: 24px;
+    align-items: flex-start;
+    flex-wrap: wrap;
+    margin-top: 20px;
+  }
+  .pitch-svg-container {
+    flex-shrink: 0;
+    width: 180px;
+  }
+  .pitch-legend {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    justify-content: center;
+    font-size: 12px;
+  }
+  .pitch-legend-item { display: flex; align-items: center; gap: 6px; }
+  .pitch-legend-dot  { width: 10px; height: 10px; border-radius: 50%; flex-shrink: 0; }
+
+  /* ── Insight ticker ── */
+  .ticker-wrap {
+    background: var(--card2);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 10px 16px;
+    margin-bottom: 16px;
+    overflow: hidden;
+    position: relative;
+  }
+  .ticker-label {
+    font-size: 10px;
+    font-weight: 700;
+    letter-spacing: 1px;
+    text-transform: uppercase;
+    color: var(--accent);
+    margin-bottom: 4px;
+  }
+  .ticker-scroll {
+    display: flex;
+    gap: 32px;
+    white-space: nowrap;
+    animation: tickerMove 30s linear infinite;
+    font-size: 12px;
+    color: var(--muted);
+  }
+  .ticker-scroll:hover { animation-play-state: paused; }
+  @keyframes tickerMove {
+    from { transform: translateX(0); }
+    to   { transform: translateX(-50%); }
+  }
+  .ticker-item { display: inline; }
+  .ticker-item strong { color: var(--text); }
+
+  /* ── Flag emoji ── */
+  .flag { font-size: 13px; }
+
+  /* ── xG efficiency badges ── */
+  .xgeff-badge {
+    display: inline-flex; align-items: center; gap: 3px;
+    font-size: 10px; font-weight: 700; padding: 2px 7px; border-radius: 4px;
+    margin-left: 4px;
+  }
+  .xgeff-clinical { background: rgba(74,222,128,.15); color: #4ade80; }
+  .xgeff-wasteful { background: rgba(248,113,113,.12); color: #f87171; }
+  .xgeff-boxthreat { background: rgba(251,191,36,.13); color: #fbbf24; }
+
+  /* ── Styled tooltips ── */
+  [data-tooltip] { position: relative; cursor: help; }
+  [data-tooltip]:hover::after {
+    content: attr(data-tooltip);
+    position: absolute;
+    bottom: calc(100% + 7px);
+    left: 50%;
+    transform: translateX(-50%);
+    background: #1c2030;
+    color: #f0f2f5;
+    border: 1px solid #313755;
+    border-radius: 7px;
+    padding: 7px 11px;
+    font-size: 11px;
+    font-weight: 400;
+    line-height: 1.5;
+    white-space: normal;
+    width: max-content;
+    max-width: 240px;
+    z-index: 200;
+    pointer-events: none;
+    box-shadow: 0 6px 20px rgba(0,0,0,0.6);
+  }
+  [data-tooltip]:hover::before {
+    content: '';
+    position: absolute;
+    bottom: calc(100% + 2px);
+    left: 50%;
+    transform: translateX(-50%);
+    border: 5px solid transparent;
+    border-top-color: #313755;
+    z-index: 201;
+    pointer-events: none;
+  }
+
+  /* ── Hero recommendation card ── */
+  .hero-rec-card {
+    background: linear-gradient(135deg, #1a1d27 0%, #22263a 60%, #1a1d27 100%);
+    border: 2px solid #fbbf24;
+    border-radius: 16px;
+    padding: 20px 24px;
+    margin-bottom: 14px;
+    position: relative;
+    overflow: hidden;
+    box-shadow: 0 0 0 1px rgba(251,191,36,.2), 0 8px 32px rgba(0,0,0,.4);
+    animation: cardSlideIn 0.4s ease forwards;
+    opacity: 0;
+  }
+  .hero-rec-card::before {
+    content: '';
+    position: absolute;
+    top: -40px; right: -40px;
+    width: 200px; height: 200px;
+    background: radial-gradient(circle, rgba(251,191,36,0.07) 0%, transparent 70%);
+    pointer-events: none;
+  }
+  .hero-rec-banner {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    font-size: 10px;
+    font-weight: 800;
+    letter-spacing: 1.5px;
+    text-transform: uppercase;
+    color: #fbbf24;
+    margin-bottom: 14px;
+  }
+  .hero-rec-banner::before {
+    content: '⭐';
+    font-size: 12px;
+    letter-spacing: 0;
+  }
+  .hero-rec-body {
+    display: flex;
+    gap: 20px;
+    align-items: flex-start;
+    margin-bottom: 16px;
+    flex-wrap: wrap;
+  }
+  .hero-rec-photo {
+    width: 80px; height: 80px;
+    border-radius: 50%;
+    overflow: hidden;
+    flex-shrink: 0;
+    background: var(--card2);
+    border: 3px solid #fbbf24;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 28px;
+    font-weight: 800;
+    color: #fbbf24;
+    box-shadow: 0 0 12px rgba(251,191,36,.25);
+  }
+  .hero-rec-photo img { width: 100%; height: 100%; object-fit: cover; }
+  .hero-rec-main { flex: 1; min-width: 180px; }
+  .hero-rec-name {
+    font-size: 22px;
+    font-weight: 900;
+    letter-spacing: -0.5px;
+    margin-bottom: 4px;
+    line-height: 1.2;
+  }
+  .hero-rec-team {
+    font-size: 13px;
+    color: var(--muted);
+    margin-bottom: 10px;
+  }
+  .hero-rec-score {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-end;
+    flex-shrink: 0;
+    min-width: 80px;
+  }
+  .hero-rec-score .big-score {
+    font-size: 42px;
+    font-weight: 900;
+    line-height: 1;
+    color: #fbbf24;
+  }
+  .hero-rec-score .score-label {
+    font-size: 10px;
+    color: var(--muted);
+    text-transform: uppercase;
+    letter-spacing: 1px;
+    margin-top: 2px;
+  }
+  .hero-rec-stats {
+    display: flex;
+    gap: 20px;
+    flex-wrap: wrap;
+    padding-top: 14px;
+    border-top: 1px solid rgba(251,191,36,.2);
+  }
+  .hero-stat-item { text-align: center; }
+  .hero-stat-item .sv { font-size: 18px; font-weight: 800; color: var(--text); }
+  .hero-stat-item .sl { font-size: 10px; color: var(--muted); margin-top: 2px; }
+  .hero-rec-actions {
+    display: flex;
+    gap: 8px;
+    flex-wrap: wrap;
+    margin-top: 14px;
+    padding-top: 12px;
+    border-top: 1px solid rgba(255,255,255,.06);
+  }
+
+  /* ── Loading stages ── */
+  .load-stage-msg {
+    font-size: 13px;
+    color: var(--accent);
+    transition: opacity .3s;
+    font-weight: 600;
+  }
+  .load-phase-bar {
+    display: flex;
+    gap: 4px;
+    margin-top: 8px;
+  }
+  .load-phase-dot {
+    width: 8px; height: 8px;
+    border-radius: 50%;
+    background: var(--border);
+    transition: background .4s;
+  }
+  .load-phase-dot.active { background: var(--accent); }
+  .load-phase-dot.done   { background: var(--accent2); }
+</style>
+</head>
+<body>
+
+<header id="mainHeader">
+  <img id="teamCrest" src="" alt="crest">
+  <div style="flex:1">
+    <div class="logo">Transfer<span>Scout</span></div>
+    <div class="sub" id="headerSub">AI-powered transfer recommendations · Premier League</div>
+    <div class="team-theme-banner" id="themeBanner"></div>
+  </div>
+</header>
+
+<main>
+
+  <!-- Hero -->
+  <div class="hero" id="heroSection">
+    <div class="hero-title">Transfer<span>Scout</span></div>
+    <div class="hero-tag">AI-powered scouting across 4,000+ players · 8 leagues · ML-calibrated for EPL adaptation</div>
+    <div class="hero-stats">
+      <div class="hero-stat"><div class="hv">8</div><div class="hl">Leagues</div></div>
+      <div class="hero-stat"><div class="hv">4,000+</div><div class="hl">Players</div></div>
+      <div class="hero-stat"><div class="hv" id="heroSeasons">12</div><div class="hl">Seasons of data</div></div>
+      <div class="hero-stat"><div class="hv" id="heroR2">R²=0.61</div><div class="hl">ML Model</div></div>
+      <div class="hero-stat"><div class="hv" id="heroInstances">3,228</div><div class="hl">Training transfers</div></div>
+    </div>
+    <div style="margin-top:16px">
+      <span class="mi-trigger" onclick="openModelInfoModal()">📊 Model &amp; data info</span>
+    </div>
+  </div>
+
+  <!-- Model info modal -->
+  <div id="modelInfoModal">
+    <div class="mi-panel">
+      <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:18px">
+        <div class="mi-title">📊 ML Model &amp; Training Data</div>
+        <button class="btn-secondary" onclick="closeModelInfoModal()" style="padding:4px 12px">✕ Close</button>
+      </div>
+      <div id="modelInfoBody"><div style="color:var(--muted);font-size:13px">Loading…</div></div>
+    </div>
+  </div>
+
+  <!-- STEP 1: Select Team -->
+  <div class="step-card">
+    <div class="step-label">Step 1</div>
+    <div class="step-title">Select a club to analyse</div>
+    <div class="row">
+      <select id="teamSelect">
+        <option value="">— Choose a club —</option>
+      </select>
+      <button class="btn-primary" id="analyseBtn" onclick="analyseTeam()" disabled>Analyse Team</button>
+    </div>
+    <div id="analyseLoader" class="loader hidden" style="margin-top:16px">
+      <div class="spinner"></div> Fetching season data from Understat…
+    </div>
+    <div id="analyseError" class="error-msg hidden"></div>
+  </div>
+
+  <!-- RESULTS: tabbed layout -->
+  <div id="resultsSection" class="hidden">
+
+    <!-- Tab nav -->
+    <nav class="tab-nav" id="mainTabNav">
+      <button class="tab-btn active" onclick="switchTab('overview')">Overview</button>
+      <button class="tab-btn"        onclick="switchTab('squad')">Current Squad</button>
+      <button class="tab-btn"        onclick="switchTab('scout')">Scout</button>
+      <button class="tab-btn"        onclick="switchTab('planner')">Planner</button>
+      <button class="tab-btn"        onclick="switchTab('history')">History</button>
+    </nav>
+
+    <!-- ── OVERVIEW TAB ── -->
+    <div class="tab-panel" id="tab-overview">
+      <div class="step-card">
+        <div class="step-title" id="resultsTitle"></div>
+        <div class="verdict" id="verdictBox">
+          <div class="icon" id="verdictIcon"></div>
+          <div>
+            <div class="vtitle" id="verdictTitle"></div>
+            <div class="vdesc"  id="verdictDesc"></div>
+          </div>
+          <div style="margin-left:auto"><span class="badge" id="verdictBadge"></span></div>
+        </div>
+        <div class="two-col">
+          <div class="left">
+            <div class="chart-wrap">
+              <div class="section-title" style="margin-bottom:12px">Goals vs Expected Goals (xG)</div>
+              <canvas id="perfChart"></canvas>
+            </div>
+          </div>
+          <div class="right">
+            <div class="section-title">Season overview</div>
+            <div class="stat-grid" id="statGrid"></div>
+            <div class="section-title" style="margin-top:18px">Last 10 games</div>
+            <div id="formLast10"></div>
+          </div>
+        </div>
+        <div class="section-title">Position breakdown</div>
+        <div class="pos-grid" id="posGrid"></div>
+        <div id="pitchVizSection" style="margin-top:20px">
+          <div class="section-title">Squad strength map</div>
+          <div class="pitch-wrap">
+            <div class="pitch-svg-container" id="pitchViz"></div>
+            <div class="pitch-legend" id="pitchLegend"></div>
+          </div>
+        </div>
+        <div class="section-title" style="margin-top:20px">Playing style</div>
+        <div id="styleCard"></div>
+      </div>
+    </div>
+
+    <!-- ── SQUAD TAB ── -->
+    <div class="tab-panel hidden" id="tab-squad">
+      <div id="squadLoader" class="loader hidden" style="margin-bottom:16px">
+        <div class="spinner"></div> Loading squad data…
+      </div>
+      <div id="squadError" class="error-msg hidden"></div>
+      <div id="squadContent" class="hidden">
+        <div class="squad-layout">
+          <!-- Big pitch -->
+          <div class="squad-pitch-outer">
+            <div class="section-title" style="margin-bottom:16px" id="squadPitchTitle">Strongest XI</div>
+            <div id="squadPitch"></div>
+          </div>
+          <!-- Sidebar: bench + improvements -->
+          <div class="squad-sidebar">
+            <div class="squad-bench-card">
+              <div class="section-title" style="margin-bottom:12px">Bench</div>
+              <div id="squadBench"></div>
+            </div>
+            <div class="squad-improve-card">
+              <div class="section-title" style="margin-bottom:4px">Top Improvements</div>
+              <div style="font-size:11px;color:var(--muted);margin-bottom:12px">Biggest single signings to improve the squad</div>
+              <div id="squadImprovements">
+                <button class="btn-secondary" style="width:100%" onclick="loadSquadImprovements()">Find Top Signings</button>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- ── SCOUT TAB ── -->
+    <div class="tab-panel hidden" id="tab-scout">
+      <div class="sub-tab-nav">
+        <button class="sub-tab-btn active" onclick="switchSubTab('scout','signings')">Find Signings</button>
+        <button class="sub-tab-btn"        onclick="switchSubTab('scout','gems')">Hidden Gems</button>
+      </div>
+      <div id="sub-scout-signings">
+        <div class="step-card">
+          <div class="step-title" id="recommendTitle"></div>
+          <div style="margin-bottom:20px">
+            <div style="font-size:12px;color:var(--muted);margin-bottom:8px">Max transfer fee per player — drag to set your ceiling</div>
+            <div class="row" style="gap:14px">
+              <input type="range" id="budgetSlider" min="5" max="200" value="50"
+                     oninput="document.getElementById('budgetVal').textContent='£'+this.value+'m'">
+              <div class="budget-display" id="budgetVal">£50m</div>
+              <button class="btn-secondary" onclick="getRecommendations()" id="recBtn">Find Best Signings</button>
+            </div>
+          </div>
+          <div style="margin-bottom:20px">
+            <div style="font-size:12px;color:var(--muted);margin-bottom:8px">Position to target</div>
+            <div id="posOverride" style="display:flex;gap:8px;flex-wrap:wrap"></div>
+          </div>
+          <div id="recLoader" class="loader hidden" style="flex-direction:column;align-items:flex-start;gap:6px">
+            <div style="display:flex;align-items:center;gap:10px">
+              <div class="spinner"></div>
+              <span class="load-stage-msg" id="recLoadStageMsg">Fetching players from 8 leagues…</span>
+            </div>
+            <div class="load-phase-bar" id="recLoadPhaseBar">
+              <div class="load-phase-dot" id="rph0"></div><div class="load-phase-dot" id="rph1"></div>
+              <div class="load-phase-dot" id="rph2"></div><div class="load-phase-dot" id="rph3"></div>
+              <div class="load-phase-dot" id="rph4"></div><div class="load-phase-dot" id="rph5"></div>
+              <div class="load-phase-dot" id="rph6"></div>
+            </div>
+            <div style="font-size:11px;color:var(--muted)">First run may take 20–30s. Cached after that.</div>
+          </div>
+          <div id="recError" class="error-msg hidden"></div>
+          <div id="recResults" class="hidden">
+            <div id="insightTicker" class="hidden"></div>
+            <div style="display:flex;align-items:center;gap:10px;margin-bottom:12px;flex-wrap:wrap">
+              <div class="section-title" id="recListTitle" style="margin-bottom:0;flex:1"></div>
+              <button class="btn-secondary" id="saveShortlistBtn" onclick="saveShortlist()">Save shortlist</button>
+              <button class="pos-override-btn" id="copyReportBtn" onclick="copyReport()">📋 Copy Report</button>
+            </div>
+            <div id="subPosFilterWrap" class="hidden" style="margin-bottom:14px">
+              <div style="font-size:11px;color:var(--muted);margin-bottom:6px;text-transform:uppercase;letter-spacing:1px">Filter by position</div>
+              <div id="subPosFilter" style="display:flex;gap:6px;flex-wrap:wrap"></div>
+            </div>
+            <div id="recStyleNote" style="margin-bottom:14px"></div>
+            <div id="vizSection" style="margin-bottom:20px">
+              <div style="display:flex;gap:16px;flex-wrap:wrap;align-items:flex-start">
+                <div class="chart-wrap" style="flex:1;min-width:260px;max-width:460px">
+                  <div class="section-title" style="margin-bottom:6px">Value for Money</div>
+                  <div style="font-size:11px;color:var(--muted);margin-bottom:8px">X = TM Value (£m) · Y = Quality Score · hover for name</div>
+                  <canvas id="scatterChart" height="200"></canvas>
+                </div>
+                <div class="chart-wrap" style="flex:0 0 210px">
+                  <div class="section-title" style="margin-bottom:6px">By League</div>
+                  <canvas id="leagueDistChart" height="200"></canvas>
+                </div>
+              </div>
+            </div>
+            <div id="scoutReportBox"></div>
+            <div class="player-list" id="playerList"></div>
+          </div>
+        </div>
+      </div>
+      <div id="sub-scout-gems" class="hidden">
+        <div class="step-card">
+          <div class="step-title">Hidden Gems — Market-Wide Discovery</div>
+          <p style="font-size:13px;color:var(--muted);margin-bottom:16px">No team analysis needed. Find the best quality-per-£m players across all 5 leagues.</p>
+          <div style="display:flex;gap:10px;flex-wrap:wrap;align-items:flex-end;margin-bottom:16px">
+            <div>
+              <div style="font-size:11px;color:var(--muted);margin-bottom:4px;text-transform:uppercase;letter-spacing:.5px">Position</div>
+              <select id="gemsPosition" style="background:var(--card2);color:var(--text);border:1px solid var(--border);border-radius:6px;padding:8px 12px;font-size:13px">
+                <option value="F">Strikers &amp; Wingers</option>
+                <option value="M" selected>Midfielders (CM, CAM, CDM)</option>
+                <option value="D">Defenders (CB, LB, RB)</option>
+              </select>
+            </div>
+            <div>
+              <div style="font-size:11px;color:var(--muted);margin-bottom:4px;text-transform:uppercase;letter-spacing:.5px">Max Budget £m</div>
+              <input id="gemsBudget" type="number" value="50" min="5" max="600" step="5"
+                     style="background:var(--card2);color:var(--text);border:1px solid var(--border);border-radius:6px;padding:8px 12px;font-size:13px;width:90px">
+            </div>
+            <div>
+              <div style="font-size:11px;color:var(--muted);margin-bottom:4px;text-transform:uppercase;letter-spacing:.5px">League</div>
+              <select id="gemsLeague" style="background:var(--card2);color:var(--text);border:1px solid var(--border);border-radius:6px;padding:8px 12px;font-size:13px">
+                <option value="all">All Leagues</option>
+                <option value="EPL">Premier League</option>
+                <option value="La_liga">La Liga</option>
+                <option value="Bundesliga">Bundesliga</option>
+                <option value="Serie_A">Serie A</option>
+                <option value="Ligue_1">Ligue 1</option>
+              </select>
+            </div>
+            <div>
+              <div style="font-size:11px;color:var(--muted);margin-bottom:4px;text-transform:uppercase;letter-spacing:.5px">Rank by</div>
+              <select id="gemsSort" style="background:var(--card2);color:var(--text);border:1px solid var(--border);border-radius:6px;padding:8px 12px;font-size:13px">
+                <option value="value" selected>Best value (quality/£m)</option>
+                <option value="quality">Best quality</option>
+              </select>
+            </div>
+            <div>
+              <div style="font-size:11px;color:var(--muted);margin-bottom:4px;text-transform:uppercase;letter-spacing:.5px">Max Age <span style="text-transform:none;font-size:10px">(e.g. 23 for young talent)</span></div>
+              <input id="gemsMaxAge" type="number" value="" min="16" max="45" placeholder="Any age"
+                     style="background:var(--card2);color:var(--text);border:1px solid var(--border);border-radius:6px;padding:8px 12px;font-size:13px;width:100px">
+            </div>
+            <button class="btn-primary" onclick="loadGems()">Find Gems</button>
+          </div>
+          <div id="gemsLoader" class="loader hidden"><div class="spinner"></div> Scouting market…</div>
+          <div id="gemsError" class="error-msg hidden"></div>
+          <div id="gemsList"></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- ── PLANNER TAB ── -->
+    <div class="tab-panel hidden" id="tab-planner">
+      <div class="sub-tab-nav">
+        <button class="sub-tab-btn active" onclick="switchSubTab('planner','optimizer')">Budget Optimiser</button>
+        <button class="sub-tab-btn"        onclick="switchSubTab('planner','window')">Transfer Window</button>
+      </div>
+      <div id="sub-planner-optimizer">
+        <div class="step-card">
+          <div class="step-title">How should we allocate the budget?</div>
+          <p style="font-size:13px;color:var(--muted);margin-bottom:20px">Find the optimal split across positions to maximise squad improvement.</p>
+          <div style="display:flex;gap:20px;flex-wrap:wrap;align-items:flex-end;margin-bottom:20px">
+            <div>
+              <div style="font-size:12px;color:var(--muted);margin-bottom:6px">Total budget</div>
+              <div class="row" style="gap:12px">
+                <input type="range" id="plannerBudgetSlider" min="20" max="600" value="150" step="5"
+                       oninput="document.getElementById('plannerBudgetVal').textContent='£'+this.value+'m'">
+                <div class="budget-display" id="plannerBudgetVal">£150m</div>
+              </div>
+            </div>
+            <div>
+              <div style="font-size:12px;color:var(--muted);margin-bottom:6px">Max signings</div>
+              <div style="display:flex;gap:6px" id="maxSigningsBtns">
+                <button class="pos-override-btn" onclick="setPlannerSignings(1)">1</button>
+                <button class="pos-override-btn" onclick="setPlannerSignings(2)">2</button>
+                <button class="pos-override-btn active" onclick="setPlannerSignings(3)">3</button>
+                <button class="pos-override-btn" onclick="setPlannerSignings(4)">4</button>
+                <button class="pos-override-btn" onclick="setPlannerSignings(5)">5</button>
+                <button class="pos-override-btn" onclick="setPlannerSignings(6)">6</button>
+              </div>
+            </div>
+            <button class="btn-primary" id="plannerBtn" onclick="runPlanner()">Optimise Budget</button>
+            <button class="btn-secondary" id="autoOptBtn" onclick="runAutoPlanner()">Smart Auto-Optimise</button>
+          </div>
+          <div id="plannerLoader" class="loader hidden" style="flex-direction:column;align-items:flex-start;gap:6px">
+            <div style="display:flex;align-items:center;gap:10px"><div class="spinner"></div><span>Running budget optimiser…</span></div>
+            <div style="font-size:11px;color:var(--muted);padding-left:28px">Scoring top 25 candidates per position. May take 15–20s on first run.</div>
+          </div>
+          <div id="plannerError" class="error-msg hidden"></div>
+          <div id="plannerResults" class="hidden"></div>
+        </div>
+      </div>
+      <div id="sub-planner-window" class="hidden">
+        <div class="step-card">
+          <div class="step-title">Build your war chest</div>
+          <p style="font-size:13px;color:var(--muted);margin-bottom:20px">Select players to sell, add your cash budget, and feed the total into the Budget Optimiser.</p>
+          <div id="sellLoader" class="loader hidden" style="flex-direction:column;align-items:flex-start;gap:6px">
+            <div style="display:flex;align-items:center;gap:10px"><div class="spinner"></div><span>Fetching squad valuations from Transfermarkt…</span></div>
+            <div style="font-size:11px;color:var(--muted);padding-left:28px">First run may take 15–20s. Cached after that.</div>
+          </div>
+          <div id="sellError" class="error-msg hidden"></div>
+          <div id="sellContent" class="hidden">
+            <div class="section-title" style="margin-bottom:10px">1 — Select players to sell</div>
+            <div id="sellTable" style="margin-bottom:20px"></div>
+            <div style="font-size:13px;color:var(--accent);font-weight:700;margin-bottom:24px" id="sellIncomeDisplay">No players selected — £0m income</div>
+            <div class="section-title" style="margin-bottom:8px">2 — Add your available cash budget</div>
+            <div style="display:flex;align-items:center;gap:12px;margin-bottom:24px">
+              <input type="number" id="cashBudgetInput" min="0" max="600" value="50" step="5" style="width:100px" oninput="updateWarChest()">
+              <span style="font-size:13px;color:var(--muted)">£m board budget</span>
+            </div>
+            <div class="section-title" style="margin-bottom:10px">3 — Total transfer budget</div>
+            <div style="font-size:22px;font-weight:800;color:var(--accent);margin-bottom:6px" id="warChestDisplay">£50m</div>
+            <div style="font-size:12px;color:var(--muted);margin-bottom:20px" id="warChestBreakdown">£0m (sales) + £50m (cash)</div>
+            <button class="btn-primary" id="planWithWarChestBtn" onclick="planWithWarChest()">Plan Transfers with this budget →</button>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- ── HISTORY TAB ── -->
+    <div class="tab-panel hidden" id="tab-history">
+      <div class="step-card" id="historySection">
+        <div class="step-label">Shortlist History</div>
+        <div class="step-title">Past shortlists & transfer accuracy</div>
+        <div id="historyLoader" class="loader hidden"><div class="spinner"></div> Loading…</div>
+        <div id="historyError" class="error-msg hidden"></div>
+        <div id="historyList"></div>
+      </div>
+    </div>
+
+  </div>
+
+
+</main>
+
+<!-- Sticky comparison bar -->
+<div id="compBar">
+  <span style="font-size:13px;color:var(--muted);flex-shrink:0">Compare:</span>
+  <div id="compChips" style="display:flex;gap:8px;flex-wrap:wrap;flex:1"></div>
+  <button class="btn-secondary" onclick="openCompModal()" id="openCompBtn">View Comparison →</button>
+  <button class="pos-override-btn" onclick="clearComparison()">Clear</button>
+</div>
+
+<!-- Similar players modal -->
+<div id="similarModal" onclick="if(event.target===this)closeSimilarModal()">
+  <div class="similar-modal-inner">
+    <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px">
+      <div style="font-size:18px;font-weight:800" id="similarTitle">Similar Players</div>
+      <button class="pos-override-btn" onclick="closeSimilarModal()">✕ Close</button>
+    </div>
+    <div style="font-size:12px;color:var(--muted);margin-bottom:18px" id="similarSubtitle"></div>
+    <div id="similarLoader" class="loader hidden"><div class="spinner"></div> Finding matches…</div>
+    <div id="similarError" class="error-msg hidden"></div>
+    <div id="similarList"></div>
+  </div>
+</div>
+
+<!-- Comparison modal -->
+<div id="compModal" onclick="if(event.target===this)closeCompModal()">
+  <div class="comp-modal-inner">
+    <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:20px">
+      <div style="font-size:18px;font-weight:800">Player Comparison</div>
+      <button class="pos-override-btn" onclick="closeCompModal()">✕ Close</button>
+    </div>
+    <div style="font-size:11px;color:var(--muted);margin-bottom:16px;text-align:center">
+      Axes scaled relative to best among selected players
+    </div>
+    <div style="max-width:440px;margin:0 auto 24px">
+      <canvas id="compRadarChart"></canvas>
+    </div>
+    <div id="compTableWrap"></div>
+  </div>
+</div>
+
+<script>
+// ── Tab navigation ────────────────────────────────────────────────────────────
+function switchTab(name) {
+  document.querySelectorAll('.tab-panel').forEach(p => p.classList.add('hidden'));
+  document.querySelectorAll('.tab-btn').forEach((b, i) => {
+    const tabs = ['overview','squad','scout','planner','history'];
+    b.classList.toggle('active', tabs[i] === name);
+  });
+  document.getElementById('tab-' + name).classList.remove('hidden');
+  if (name === 'squad' && analysisData) loadSquad(analysisData.team);
+  if (name === 'history') loadHistory();
+}
+
+function switchSubTab(group, name) {
+  const prefix = group === 'scout' ? 'sub-scout-' : 'sub-planner-';
+  const names  = group === 'scout' ? ['signings','gems'] : ['optimizer','window'];
+  names.forEach(n => {
+    const el = document.getElementById(prefix + n);
+    if (el) el.classList.toggle('hidden', n !== name);
+  });
+  document.querySelectorAll(`#tab-${group} .sub-tab-btn`).forEach((b, i) => {
+    b.classList.toggle('active', names[i] === name);
+  });
+}
+
+// ── Squad view ────────────────────────────────────────────────────────────────
+let squadData = null;
+
+async function loadSquad(team) {
+  if (!team) return;
+  if (squadData && squadData._team === team) { renderSquad(squadData); return; }
+  show('squadLoader'); hide('squadError'); hide('squadContent');
+  try {
+    const res  = await fetch(`/api/squad?team=${encodeURIComponent(team)}`);
+    const data = await res.json();
+    if (data.error) throw new Error(data.error);
+    data._team = team;
+    squadData  = data;
+    renderSquad(data);
+  } catch(e) {
+    document.getElementById('squadError').textContent = '⚠ ' + e.message;
+    show('squadError');
+  } finally {
+    hide('squadLoader');
+  }
+}
+
+function shirtPath(cx, cy, size, color) {
+  const s = size;
+  return `<g transform="translate(${cx},${cy})">
+    <path d="M${-s*.55},${-s*.75} L${-s*.9},${-s*.35} L${-s*.42},${-s*.18}
+             L${-s*.42},${s*.55} L${s*.42},${s*.55} L${s*.42},${-s*.18}
+             L${s*.9},${-s*.35} L${s*.55},${-s*.75}
+             L${s*.28},${-s*.75} L${s*.28},${-s*.42}
+             L${-s*.28},${-s*.42} L${-s*.28},${-s*.75} Z"
+          fill="${color}" stroke="rgba(255,255,255,0.25)" stroke-width="1"/>
+  </g>`;
+}
+
+function textContrast(hex) {
+  const r = parseInt(hex.slice(1,3),16), g = parseInt(hex.slice(3,5),16), b = parseInt(hex.slice(5,7),16);
+  return (0.299*r + 0.587*g + 0.114*b) > 140 ? '#111' : '#fff';
+}
+
+// Build TM photo URL from player's photo_url field (pre-constructed in backend)
+function playerPhotoUrl(p) {
+  return p.photo_url || null;
+}
+
+// Render circular player avatar (photo or initials) as SVG fragment
+function playerAvatarSvg(p, cx, cy, r) {
+  const photo = playerPhotoUrl(p);
+  const initials = p.name.split(' ').map(w => w[0]).join('').slice(0,2).toUpperCase();
+  const clipId = `clip_${p.name.replace(/\W/g,'_')}`;
+  if (photo) {
+    return `<defs><clipPath id="${clipId}"><circle cx="${cx}" cy="${cy}" r="${r}"/></clipPath></defs>
+            <image href="${photo}" x="${cx-r}" y="${cy-r}" width="${r*2}" height="${r*2}" clip-path="url(#${clipId})" preserveAspectRatio="xMidYMid slice"/>
+            <circle cx="${cx}" cy="${cy}" r="${r}" fill="none" stroke="rgba(255,255,255,.3)" stroke-width="1"/>`;
+  }
+  // Initials fallback
+  return `<circle cx="${cx}" cy="${cy}" r="${r}" fill="rgba(0,0,0,.35)"/>
+          <text x="${cx}" y="${cy+4}" text-anchor="middle" font-size="${r*0.8}" font-weight="700" fill="white" font-family="sans-serif">${initials}</text>`;
+}
+
+function renderSquad(data) {
+  const team     = analysisData ? analysisData.team : '';
+  const colours  = window.TEAM_COLOURS || {};
+  const kitColor = (colours[team] || {}).primary || '#4ade80';
+  const txtColor = textContrast(kitColor);
+  const formation = data.formation || '4-3-3';
+
+  document.getElementById('squadPitchTitle').textContent = `${team} — Strongest XI (${formation})`;
+
+  // Pitch positions for all possible slots (viewBox 0 0 400 580)
+  // Midfield layout:
+  //   6-8-10: CDM left-deeper (145,255), CM right-slightly-ahead (258,238), CAM centre-ahead (200,168)
+  //   6-6-10: CDM left (145,252), CDM2 right (258,252) in-line, CAM centre-ahead (200,168)
+  //   6-8-8 : CDM centre-deep (200,262), CM left (130,230), CM2 right (270,230)
+  const SLOT_POS = {
+    LW:   {x:75,  y:72},  ST:  {x:200, y:52},  RW:  {x:325, y:72},
+    CAM:  {x:200, y:168},
+    CM:   {x:258, y:238},   // right-centre, slightly ahead of CDM
+    CM2:  {x:130, y:230},   // left-centre (used when 2 CMs + CDM)
+    CDM:  {x:145, y:255},   // left-centre, deeper
+    CDM2: {x:258, y:252},   // right-centre, same depth as CDM (for double-6)
+    LB:   {x:45,  y:345}, CB: {x:145, y:370}, CB2: {x:255, y:370}, RB: {x:355, y:345},
+    GK:   {x:200, y:500},
+  };
+
+  // Map eleven players to display slots
+  const eleven = data.strongest_11 || [];
+  const slotMap = {};
+  const fillCount = {CB: 0, CDM: 0, CM: 0};
+
+  eleven.forEach(p => {
+    let slot = p.pitch_slot;
+    if (slot === 'CB') {
+      slot = fillCount.CB === 0 ? 'CB' : 'CB2';
+      fillCount.CB++;
+    } else if (slot === 'CDM') {
+      slot = fillCount.CDM === 0 ? 'CDM' : 'CDM2';
+      fillCount.CDM++;
+    } else if (slot === 'CM') {
+      // If CDM already placed, go CM (right). If CM taken, try CM2 (left). Else CAM.
+      if (!slotMap['CM'])       slot = 'CM';
+      else if (!slotMap['CM2']) slot = 'CM2';
+      else if (!slotMap['CAM']) slot = 'CAM';
+      fillCount.CM++;
+    }
+    slotMap[slot] = p;
+  });
+
+  // When double-CDM (CDM2 filled), adjust CDM2 to be symmetric with CDM
+  // CDM stays at x:145, CDM2 already at x:258 — same y:252 ✓
+
+  // Only render slots that have players (no phantom empty circles)
+  const slotOrder = Object.keys(SLOT_POS).filter(s => slotMap[s]);
+
+  const SHIRT_SIZE = 22;
+  const PHOTO_R    = 13;  // radius for face photo circle
+
+  let svgParts = [`<svg viewBox="0 0 400 580" xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" style="width:100%;display:block;max-height:560px">`];
+
+  // Pitch background
+  svgParts.push(`
+    <rect width="400" height="580" fill="#1a4a1a" rx="12"/>
+    <rect x="20" y="20" width="360" height="540" fill="none" stroke="rgba(255,255,255,.45)" stroke-width="2"/>
+    <line x1="20" y1="290" x2="380" y2="290" stroke="rgba(255,255,255,.45)" stroke-width="1.5"/>
+    <circle cx="200" cy="290" r="50" fill="none" stroke="rgba(255,255,255,.35)" stroke-width="1.5"/>
+    <circle cx="200" cy="290" r="4" fill="rgba(255,255,255,.5)"/>
+    <rect x="110" y="20" width="180" height="88" fill="none" stroke="rgba(255,255,255,.35)" stroke-width="1.5"/>
+    <rect x="152" y="20" width="96" height="38" fill="none" stroke="rgba(255,255,255,.25)" stroke-width="1"/>
+    <rect x="110" y="452" width="180" height="108" fill="none" stroke="rgba(255,255,255,.35)" stroke-width="1.5"/>
+    <rect x="152" y="542" width="96" height="18" fill="none" stroke="rgba(255,255,255,.25)" stroke-width="1"/>
+    <rect x="166" y="16" width="68" height="8" fill="rgba(255,255,255,.15)" stroke="rgba(255,255,255,.4)" stroke-width="1"/>
+    <rect x="166" y="556" width="68" height="8" fill="rgba(255,255,255,.15)" stroke="rgba(255,255,255,.4)" stroke-width="1"/>
+    <text x="200" y="12" text-anchor="middle" font-size="9" fill="rgba(255,255,255,.35)" font-family="sans-serif">${formation}</text>
+  `);
+
+  slotOrder.forEach(slot => {
+    const pos = SLOT_POS[slot];
+    const p   = slotMap[slot];
+    if (!pos || !p) return;
+
+    const surname      = p.name.split(' ').slice(-1)[0];
+    const displayLabel = p.pitch_slot || slot.replace(/\d+$/, '');
+    const shirtNum     = p.shirt_number || '';
+
+    // Shirt shape
+    svgParts.push(shirtPath(pos.x, pos.y, SHIRT_SIZE, kitColor));
+
+    // Face photo or initials — centred on the shirt chest
+    svgParts.push(playerAvatarSvg(p, pos.x, pos.y - 2, PHOTO_R));
+
+    // Shirt number — bottom of shirt (small, below avatar)
+    svgParts.push(`<text x="${pos.x}" y="${pos.y + SHIRT_SIZE - 2}" text-anchor="middle" font-size="7" font-weight="900" fill="${txtColor}" pointer-events="none">${shirtNum}</text>`);
+
+    // Position label small above shirt
+    svgParts.push(`<text x="${pos.x}" y="${pos.y - SHIRT_SIZE - 4}" text-anchor="middle" font-size="7" font-weight="700" fill="rgba(255,255,255,.6)">${displayLabel}</text>`);
+
+    // Player surname below shirt
+    svgParts.push(`<text x="${pos.x}" y="${pos.y + SHIRT_SIZE + 13}" text-anchor="middle" font-size="8.5" font-weight="700" fill="white">${surname}</text>`);
+
+    let statLabel;
+    if (p.position === 'GK' && p.saves_per90 != null) {
+      statLabel = `${p.saves_per90.toFixed(1)} sv/90`;
+    } else if (p.position === 'D' && p.def_actions_p90 != null) {
+      statLabel = `${p.def_actions_p90.toFixed(1)} def/90`;
+    } else {
+      statLabel = p.chain_per90 != null ? `${p.chain_per90.toFixed(2)} xGC/90` : '—';
+    }
+    svgParts.push(`<text x="${pos.x}" y="${pos.y + SHIRT_SIZE + 23}" text-anchor="middle" font-size="7" fill="rgba(255,255,255,.5)">${statLabel}</text>`);
+  });
+
+  svgParts.push('</svg>');
+  document.getElementById('squadPitch').innerHTML = svgParts.join('');
+
+  // Bench cards with face avatars
+  const posColors = {GK:'#a78bfa', D:'#60a5fa', M:'#34d399', F:'#f87171'};
+  const sellChipClass = {
+    'Good sell':       'sell-chip-sell',
+    'Consider selling':'sell-chip-consider',
+    'Keep':            'sell-chip-keep',
+  };
+  const bench = data.bench || [];
+  document.getElementById('squadBench').innerHTML = bench.length
+    ? bench.map(p => {
+        const posLabel  = p.pitch_slot || p.position;
+        const posColor  = posColors[p.position] || '#888';
+        const photo     = playerPhotoUrl(p);
+        const initials  = p.name.split(' ').map(w=>w[0]).join('').slice(0,2).toUpperCase();
+        const avatarHtml = photo
+          ? `<img src="${photo}" style="width:34px;height:34px;border-radius:50%;object-fit:cover;flex-shrink:0;border:2px solid rgba(255,255,255,.15)" onerror="this.style.display='none';this.nextElementSibling.style.display='flex'">`
+          : '';
+        const fallbackHtml = `<div style="${photo ? 'display:none;' : ''}width:34px;height:34px;border-radius:50%;background:${posColor}33;border:2px solid ${posColor};display:flex;align-items:center;justify-content:center;font-size:11px;font-weight:700;color:${posColor};flex-shrink:0">${initials}</div>`;
+        return `
+        <div class="bench-player">
+          ${avatarHtml}${fallbackHtml}
+          <div style="flex:1;min-width:0">
+            <div class="bench-name">${p.name} <span style="font-size:10px;color:${posColor};font-weight:600">${posLabel}</span></div>
+            <div class="bench-stats">${p.tm_position || p.position} · ${benchStatLine(p)}${p.age ? ` · ${p.age}y` : ''}${p.tm_value_m ? ` · £${p.tm_value_m}m` : ''}${p.injury_news ? ` · <span style="color:#fbbf24" title="${p.injury_news}">⚠ ${p.chance_playing != null ? p.chance_playing+'%' : 'Doubt'}</span>` : ''}</div>
+          </div>
+          <span class="sell-chip ${sellChipClass[p.sell_label]||'sell-chip-keep'}">${p.sell_label}</span>
+        </div>`;
+      }).join('')
+    : '<div style="color:var(--muted);font-size:13px">No bench data</div>';
+
+  show('squadContent');
+}
+
+function benchStatLine(p) {
+  if (p.position === 'GK') {
+    const parts = [];
+    if (p.saves_per90 != null)      parts.push(`${p.saves_per90.toFixed(1)} sv/90`);
+    if (p.clean_sheet_rate != null) parts.push(`${Math.round(p.clean_sheet_rate*100)}% CS`);
+    if (p.goals_prevented != null)  parts.push(`${p.goals_prevented > 0 ? '+' : ''}${p.goals_prevented.toFixed(1)} GP`);
+    return parts.length ? parts.join(' · ') : `${p.chain_per90 || '—'} xGC/90`;
+  }
+  if (p.position === 'D') {
+    const parts = [];
+    if (p.def_actions_p90 != null)  parts.push(`${p.def_actions_p90.toFixed(1)} def/90`);
+    if (p.clean_sheet_rate != null) parts.push(`${Math.round(p.clean_sheet_rate*100)}% CS`);
+    if (p.xgc_per90 != null)        parts.push(`${p.xgc_per90.toFixed(2)} xGC/90`);
+    return parts.length ? parts.join(' · ') : `${p.chain_per90 || '—'} xGC/90`;
+  }
+  return `${p.chain_per90 || '—'} xGC/90 · ${Math.round((p.availability||0)*100)}% avail`;
+}
+
+// What each position group adds to a team — shown in the improvements panel
+const POSITION_BENEFIT = {
+  GK:  { label: 'Goalkeeper',  icon: '🧤', why: 'Better shot-stopping and distribution to start attacks from the back.' },
+  D:   { label: 'Defender',    icon: '🛡', why: 'Stronger build-up play, better defensive shape — fewer goals conceded.' },
+  M:   { label: 'Midfielder',  icon: '⚙️', why: 'More chance creation, better ball progression — higher xGChain output.' },
+  F:   { label: 'Striker',     icon: '⚽', why: 'Direct goal threat — higher npxG and more shots on target per 90.' },
+};
+
+const SLOT_BENEFIT = {
+  LB:  'A better left-back would improve defensive cover on the left and add overlapping runs into attack.',
+  RB:  'A stronger right-back adds defensive solidity and more width when pushing forward.',
+  CB:  'An upgrade at centre-back tightens the defensive line and improves aerial and build-up play.',
+  CDM: 'A better defensive midfielder screens the backline more effectively and starts attacks cleanly.',
+  CM:  'A stronger central midfielder links defence to attack — more key passes and progressive carries.',
+  CAM: 'A better attacking midfielder creates more chances in the final third — higher xA per 90.',
+  LW:  'A sharper left winger adds direct dribbles, crosses and goals from wide — key xGChain contributor.',
+  RW:  'A better right winger gives more width and end product — goals, assists and chance creation.',
+  ST:  'A clinical striker converts more chances — lifts the team\'s npxG and goals scored directly.',
+};
+
+async function loadSquadImprovements() {
+  if (!analysisData) return;
+  const el = document.getElementById('squadImprovements');
+  el.innerHTML = '<div class="loader" style="display:flex;gap:10px"><div class="spinner"></div> Analysing squad weaknesses…</div>';
+  try {
+    // Use weakest outfield position from squad data
+    let pos = analysisData.priority_position || 'M';
+    let weakSlot = null;
+    let weakGroup = null;
+    if (squadData && squadData.position_weaknesses && squadData.position_weaknesses.length) {
+      const weakest  = squadData.position_weaknesses[0];
+      weakSlot       = weakest.pitch_slot;
+      weakGroup      = weakest.group;
+      const slotToGroup = {
+        GK:'GK', RB:'D', LB:'D', CB:'D', SW:'D',
+        CDM:'M', CM:'M', CAM:'M', LW:'M', RW:'M', ST:'F'
+      };
+      pos = slotToGroup[weakSlot] || pos;
+    }
+
+    const budget = 150;
+    const res  = await fetch(`/api/recommend?team=${encodeURIComponent(analysisData.team)}&position=${pos}&budget=${budget}`);
+    const data = await res.json();
+    const top  = (data.players || []).slice(0, 3);
+
+    const benefit   = POSITION_BENEFIT[pos] || POSITION_BENEFIT['M'];
+    const slotWhy   = weakSlot ? (SLOT_BENEFIT[weakSlot] || benefit.why) : benefit.why;
+    const slotLabel = weakSlot || benefit.label;
+
+    const headerHtml = `
+      <div style="background:rgba(255,255,255,.04);border-radius:8px;padding:10px 12px;margin-bottom:12px;border-left:3px solid var(--accent)">
+        <div style="font-size:12px;font-weight:700;color:var(--text);margin-bottom:4px">${benefit.icon} Biggest weakness: <span style="color:var(--accent)">${slotLabel}</span></div>
+        <div style="font-size:11px;color:var(--muted);line-height:1.5">${slotWhy}</div>
+      </div>`;
+
+    if (!top.length) {
+      el.innerHTML = headerHtml + '<div style="color:var(--muted);font-size:13px">No candidates found in the scouting database for this position.</div>';
+      return;
+    }
+
+    el.innerHTML = headerHtml + top.map(p => {
+      const photo    = p.photo_url;
+      const initials = p.name.split(' ').map(w=>w[0]).join('').slice(0,2).toUpperCase();
+      const avatarHtml = photo
+        ? `<img src="${photo}" style="width:38px;height:38px;border-radius:50%;object-fit:cover;flex-shrink:0;border:2px solid var(--accent)" onerror="this.style.display='none'">`
+        : `<div style="width:38px;height:38px;border-radius:50%;background:var(--accent)22;border:2px solid var(--accent);display:flex;align-items:center;justify-content:center;font-size:13px;font-weight:700;color:var(--accent);flex-shrink:0">${initials}</div>`;
+      return `
+      <div class="improve-card-item" style="display:flex;gap:10px;align-items:flex-start">
+        ${avatarHtml}
+        <div style="flex:1;min-width:0">
+          <div class="improve-name">${p.name} ${ageBadgeHtml(p.age)}</div>
+          <div class="improve-meta">${p.team} · ${p.league}</div>
+          <div class="improve-meta" style="margin-top:3px">
+            Fit score: <strong>${Math.round((p.fit_score||0)*100)}%</strong>${p.tm_value_m ? ` · <strong>£${p.tm_value_m}m</strong>` : ''}
+            ${p.chain_per90 ? ` · ${p.chain_per90.toFixed(2)} xGC/90` : ''}
+          </div>
+          ${formBadgeHtml(p)}${trajectoryBadgeHtml(p)}
+        </div>
+      </div>`;
+    }).join('');
+  } catch(e) {
+    el.innerHTML = `<div style="color:var(--warn);font-size:12px">⚠ ${e.message}</div>`;
+  }
+}
+
+let analysisData      = null;
+let perfChartInstance = null;
+let selectedPosition  = null;   // group override (GK/D/M/F)
+let selectedSubPos    = null;   // sub-position filter (CB/LB/CDM etc), null = all
+let allRecommendations = [];    // full unfiltered list for client-side filtering
+let sellCandidates = [];
+let selectedSells  = new Set();
+let styleData        = null;
+let _calibratedWeights = null; // from /api/model_info — loaded once at startup
+let comparedPlayers  = [];
+let comparisonRadar  = null;
+let scatterInstance  = null;
+let leagueDistInstance = null;
+let miniRadarInstances = {};
+let excludedPlayers  = new Set();  // names excluded from budget optimiser
+
+function updateRecBtnLabel() {
+  const btn = document.getElementById('recBtn');
+  if (!btn) return;
+  if (selectedSubPos) {
+    const groupCode = selectedPosition || (analysisData && analysisData.priority_position);
+    const subs = GROUP_SUBPOSITIONS[groupCode] || [];
+    const match = subs.find(([code]) => code === selectedSubPos);
+    btn.textContent = match ? `Find Best ${match[1]}s` : 'Find Best Signings';
+  } else {
+    btn.textContent = 'Find Best Signings';
+  }
+}
+
+// ── Team themes ───────────────────────────────────────────────────────────────
+const TEAM_COLOURS = {
+  'Arsenal':            { primary: '#EF0107', badge: 3   },
+  'Aston Villa':        { primary: '#670E36', badge: 7   },
+  'Bournemouth':        { primary: '#DA291C', badge: 91  },
+  'Brentford':          { primary: '#E30613', badge: 94  },
+  'Brighton':           { primary: '#0057B8', badge: 36  },
+  'Brighton & Hove Albion': { primary: '#0057B8', badge: 36 },
+  'Chelsea':            { primary: '#034694', badge: 8   },
+  'Crystal Palace':     { primary: '#1B458F', badge: 31  },
+  'Everton':            { primary: '#003399', badge: 11  },
+  'Fulham':             { primary: '#CC0000', badge: 54  },
+  'Ipswich':            { primary: '#0044A9', badge: 40  },
+  'Ipswich Town':       { primary: '#0044A9', badge: 40  },
+  'Leicester':          { primary: '#003090', badge: 13  },
+  'Leicester City':     { primary: '#003090', badge: 13  },
+  'Liverpool':          { primary: '#C8102E', badge: 14  },
+  'Manchester City':    { primary: '#6CABDD', badge: 43  },
+  'Manchester United':  { primary: '#DA291C', badge: 1   },
+  'Newcastle United':   { primary: '#241F20', badge: 4   },
+  'Nottingham Forest':  { primary: '#DD0000', badge: 17  },
+  'Southampton':        { primary: '#D71920', badge: 20  },
+  'Tottenham':          { primary: '#132257', badge: 6   },
+  'Tottenham Hotspur':  { primary: '#132257', badge: 6   },
+  'West Ham':           { primary: '#7A263A', badge: 21  },
+  'West Ham United':    { primary: '#7A263A', badge: 21  },
+  'Wolves':             { primary: '#FDB913', badge: 39  },
+  'Wolverhampton Wanderers': { primary: '#FDB913', badge: 39 },
+};
+
+// ── Nationality flag emojis ───────────────────────────────────────────────────
+const NAT_FLAGS = {
+  'England':'🏴󠁧󠁢󠁥󠁮󠁧󠁿','Scotland':'🏴󠁧󠁢󠁳󠁣󠁴󠁿','Wales':'🏴󠁧󠁢󠁷󠁬󠁳󠁿','Republic of Ireland':'🇮🇪',
+  'Spain':'🇪🇸','Germany':'🇩🇪','France':'🇫🇷','Italy':'🇮🇹','Portugal':'🇵🇹',
+  'Netherlands':'🇳🇱','Belgium':'🇧🇪','Norway':'🇳🇴','Denmark':'🇩🇰','Sweden':'🇸🇪',
+  'Switzerland':'🇨🇭','Austria':'🇦🇹','Poland':'🇵🇱','Croatia':'🇭🇷','Serbia':'🇷🇸',
+  'Czech Republic':'🇨🇿','Slovakia':'🇸🇰','Slovenia':'🇸🇮','Hungary':'🇭🇺','Romania':'🇷🇴',
+  'Greece':'🇬🇷','Ukraine':'🇺🇦','Russia':'🇷🇺','Turkey':'🇹🇷','Bulgaria':'🇧🇬',
+  'Morocco':'🇲🇦','Senegal':'🇸🇳','Nigeria':'🇳🇬','Ghana':'🇬🇭','Ivory Coast':'🇨🇮',
+  'Cameroon':'🇨🇲','Egypt':'🇪🇬','Algeria':'🇩🇿','Tunisia':'🇹🇳','Mali':'🇲🇱',
+  'Brazil':'🇧🇷','Argentina':'🇦🇷','Uruguay':'🇺🇾','Colombia':'🇨🇴','Chile':'🇨🇱',
+  'Ecuador':'🇪🇨','Peru':'🇵🇪','Venezuela':'🇻🇪','Paraguay':'🇵🇾','Mexico':'🇲🇽',
+  'USA':'🇺🇸','Canada':'🇨🇦','Jamaica':'🇯🇲',
+  'Japan':'🇯🇵','South Korea':'🇰🇷','Australia':'🇦🇺','New Zealand':'🇳🇿',
+};
+
+// ── League flag emojis ────────────────────────────────────────────────────────
+const LEAGUE_FLAGS = {
+  'EPL':'🏴󠁧󠁢󠁥󠁮󠁧󠁿', 'La_liga':'🇪🇸', 'Bundesliga':'🇩🇪',
+  'Serie_A':'🇮🇹', 'Ligue_1':'🇫🇷', 'RFPL':'🇷🇺',
+  'Eredivisie':'🇳🇱', 'Primeira_Liga':'🇵🇹', 'Championship':'🏴󠁧󠁢󠁥󠁮󠁧󠁿',
+};
+
+// Static sub-position list per group — mirrors app.py GROUP_SUBPOSITIONS
+const GROUP_SUBPOSITIONS = {
+  GK: [['GK',  'Goalkeeper']],
+  D:  [['CB',  'Centre-Back'], ['LB', 'Left-Back'], ['RB', 'Right-Back']],
+  M:  [['CDM', 'Def. Mid'], ['CM', 'Central Mid'], ['CAM', 'Att. Mid'],
+       ['LM',  'Left Mid'], ['RM', 'Right Mid'], ['LW', 'Left Wing'], ['RW', 'Right Wing']],
+  F:  [['ST',  'Striker'], ['SS', 'Second Striker']],
+};
+
+// ── Boot ─────────────────────────────────────────────────────────────────────
+let _modelInfoData = null;
+fetch('/api/model_info')
+  .then(r => r.json())
+  .then(d => {
+    _modelInfoData = d;
+    if (d.calibrated_weights) _calibratedWeights = d.calibrated_weights;
+    // Update hero stats from live data
+    if (d.training_data) {
+      const td = d.training_data;
+      const el = document.getElementById('heroInstances');
+      if (el) el.textContent = td.total.toLocaleString();
+      const sr = document.getElementById('heroSeasons');
+      if (sr && td.season_range) sr.textContent = (td.season_range[1] - td.season_range[0] + 1);
+    }
+    if (d.metrics) {
+      const r2el = document.getElementById('heroR2');
+      const r2 = d.metrics.cv_r2 || d.metrics.r2;
+      if (r2el && r2 != null) r2el.textContent = 'R²=' + parseFloat(r2).toFixed(2);
+    }
+  })
+  .catch(() => {});
+fetch('/api/teams')
+  .then(r => r.json())
+  .then(teams => {
+    const sel = document.getElementById('teamSelect');
+    teams.forEach(t => {
+      const opt = document.createElement('option');
+      opt.value = t; opt.textContent = t;
+      sel.appendChild(opt);
+    });
+    sel.addEventListener('change', () => {
+      document.getElementById('analyseBtn').disabled = !sel.value;
+      applyTeamTheme(sel.value);
+    });
+  });
+
+// ── Helpers ───────────────────────────────────────────────────────────────────
+function show(id)  { document.getElementById(id).classList.remove('hidden'); }
+function hide(id)  { document.getElementById(id).classList.add('hidden'); }
+function setText(id, v) { document.getElementById(id).textContent = v; }
+
+function eff_label(eff) {
+  if (eff > 1.15) return 'significantly over-conceding';
+  if (eff > 1.05) return 'slightly over-conceding';
+  if (eff < 0.90) return 'well below expected';
+  if (eff < 0.97) return 'slightly below expected';
+  return 'in line with xG';
+}
+
+function rankMedal(i) {
+  if (i === 0) return 'gold';
+  if (i === 1) return 'silver';
+  if (i === 2) return 'bronze';
+  return '';
+}
+
+function injuryBadgeHtml(inj) {
+  if (!inj) return '';
+  const risk = inj.risk_label || 'Unknown';
+  const clsMap = {
+    'Low': 'inj-low', 'Moderate': 'inj-moderate',
+    'High': 'inj-high', 'Very High': 'inj-veryhigh', 'Unknown': 'inj-unknown'
+  };
+  const cls = clsMap[risk] || 'inj-unknown';
+  const icon = risk === 'Low' ? '✓' : risk === 'Unknown' ? '?' : '⚠';
+  const tip = inj.count_2y != null
+    ? `Injury risk: ${risk}. ${inj.count_2y} injuries, ${inj.days_2y} days out in the last 2 seasons.`
+    : 'Injury risk rating based on historical data. No recent data available.';
+  return `<span class="injury-badge ${cls}" data-tooltip="${tip}">${icon} ${risk} injury risk</span>`;
+}
+
+function contractBadgeHtml(expires, urgency) {
+  if (!expires) return '';
+  const labels = {
+    expired: 'Contract expired',
+    urgent:  `Out of contract: ${expires}`,
+    soon:    `Contract: ${expires}`,
+    medium:  `Contract: ${expires}`,
+    long:    `Contract: ${expires}`,
+  };
+  const tips = {
+    expired: 'Contract has expired — available on a free transfer.',
+    urgent:  `Contract expires ${expires}. Could leave for free very soon — low buy price likely.`,
+    soon:    `Contract expires ${expires}. Entering final year — good leverage for negotiation.`,
+    medium:  `Contract expires ${expires}. Club has time but may be open to offers.`,
+    long:    `Contract expires ${expires}. Tied down long term — expect full market value.`,
+  };
+  const cls = urgency ? `contract-${urgency}` : 'contract-medium';
+  const tip = tips[urgency] || `Contract expires ${expires}.`;
+  return `<span class="contract-badge ${cls}" data-tooltip="${tip}">${labels[urgency] || expires}</span>`;
+}
+
+function formBadgeHtml(p) {
+  if (!p.form_blended || !p.form_trend) return '';
+  const cfg = {
+    improving: { cls: 'form-improving', icon: '🔥', label: 'In form' },
+    declining:  { cls: 'form-declining', icon: '↓',  label: 'Out of form' },
+    stable:     { cls: 'form-stable',    icon: '→',  label: 'Steady' },
+  };
+  const c = cfg[p.form_trend] || cfg.stable;
+  const trendDesc = { improving: 'performing better recently than their season average', declining: 'below their season average in recent games', stable: 'consistent with their season average' };
+  const statLine = p.form_games ? ` Last ${p.form_games} games: Chain/90 ${p.form_chain_per90} · xG/90 ${p.form_xg_per90}.` : '';
+  const tip = `Recent form: player is ${trendDesc[p.form_trend] || 'stable'}.${statLine}`;
+  return `<span class="form-badge ${c.cls}" data-tooltip="${tip}">${c.icon} ${c.label}</span>`;
+}
+
+function trajectoryBadgeHtml(p) {
+  if (!p.trajectory) return '';
+  const cfg = {
+    rising:    { cls: 'traj-rising',    icon: '↑', label: 'Rising' },
+    stable:    { cls: 'traj-stable',    icon: '→', label: 'Stable' },
+    declining: { cls: 'traj-declining', icon: '↓', label: 'Declining' },
+  };
+  const c = cfg[p.trajectory];
+  if (!c) return '';
+  const pctStr = p.trajectory_pct != null
+    ? ` ${p.trajectory_pct > 0 ? '+' : ''}${p.trajectory_pct}%`
+    : '';
+  const trendDesc = { rising: 'significantly improved vs last season', stable: 'consistent with last season', declining: 'declined vs last season' };
+  const tip = `Year-on-year trajectory: ${trendDesc[p.trajectory] || p.trajectory}${p.trajectory_pct != null ? ` (${pctStr} xGChain/90)` : ''}.`;
+  return `<span class="traj-badge ${c.cls}" data-tooltip="${tip}">${c.icon}${pctStr}</span>`;
+}
+
+function ageBadgeHtml(age) {
+  if (age == null) {
+    return `<span class="age-badge age-unk" data-tooltip="Age unavailable from Transfermarkt.">Age?</span>`;
+  }
+  let cls = 'age-prime';
+  let tip = '';
+  if (age < 24)       { cls = 'age-young';  tip = `Age ${age}: developing player. High upside but less proven at top level.`; }
+  else if (age <= 29) { cls = 'age-prime';  tip = `Age ${age}: prime years. Peak performance, strong resale value.`; }
+  else if (age <= 33) { cls = 'age-senior'; tip = `Age ${age}: experienced. Reliable but resale value declining.`; }
+  else                { cls = 'age-old';    tip = `Age ${age}: veteran. Short-term option only — value likely low.`; }
+  return `<span class="age-badge ${cls}" data-tooltip="${tip}">${age}</span>`;
+}
+
+function xgEffBadgeHtml(p) {
+  if (!p.minutes || p.minutes < 450) return '';
+  const xgBase = (p.npxg_per90 != null && p.npxg_per90 > 0) ? p.npxg_per90 : p.xg_per90;
+  if (!xgBase) return '';
+  const totalXg = xgBase * p.minutes / 90;
+  if (totalXg < 1.5) return '';
+  const npGoals = (p.np_goals != null) ? p.np_goals : p.goals;
+  if (npGoals == null) return '';
+  const ratio = npGoals / totalXg;
+  const pct = Math.round((ratio - 1) * 100);
+  if (ratio > 1.25) return `<span class="xgeff-badge xgeff-clinical" data-tooltip="Clinical finisher: scored ${npGoals} non-pen goals from ${totalXg.toFixed(1)} npxG — beating the model by ${pct}%. Converts chances better than expected.">⚡ +${pct}%</span>`;
+  if (ratio < 0.70) return `<span class="xgeff-badge xgeff-wasteful" data-tooltip="Wasteful in front of goal: scored ${npGoals} non-pen goals from ${totalXg.toFixed(1)} npxG — ${Math.abs(pct)}% below expectation. Getting into positions but not converting.">💧 ${pct}%</span>`;
+  return '';
+}
+
+function boxThreatBadgeHtml(p) {
+  if (!p.minutes || p.minutes < 360 || p.npxg_per90 == null) return '';
+  if (p.npxg_per90 >= 0.45) return `<span class="xgeff-badge xgeff-boxthreat" data-tooltip="Elite Threat: ${p.npxg_per90} npxG/90. Consistently getting into the highest-value positions inside the box — top-tier movement and runs.">🎯 Elite Threat</span>`;
+  if (p.npxg_per90 >= 0.28) return `<span class="xgeff-badge xgeff-boxthreat" data-tooltip="Box Threat: ${p.npxg_per90} npxG/90. Good positioning and movement into dangerous areas — a regular goal threat.">🎯 Box Threat</span>`;
+  return '';
+}
+
+const REC_LOAD_STAGES = [
+  { msg: "Fetching players from 8 leagues…", phase: 0 },
+  { msg: "Scoring 4,000+ candidates by style fit…", phase: 1 },
+  { msg: "Applying ML league difficulty factors…", phase: 1 },
+  { msg: "Phase 1: Fetching Transfermarkt valuations…", phase: 2 },
+  { msg: "Phase 2: Fetching contract & position data…", phase: 3 },
+  { msg: "Phase 3: Analysing injury history…", phase: 4 },
+  { msg: "Phase 4: Calculating recent form…", phase: 5 },
+  { msg: "Finalising rankings…", phase: 6 },
+];
+let _loadStageTimer = null;
+let _loadStageIdx = 0;
+
+function startLoadingStages() {
+  _loadStageIdx = 0;
+  const msgEl = document.getElementById('recLoadStageMsg');
+  if (msgEl) msgEl.textContent = REC_LOAD_STAGES[0].msg;
+  updateLoadPhaseDots(0);
+  _loadStageTimer = setInterval(() => {
+    _loadStageIdx = Math.min(_loadStageIdx + 1, REC_LOAD_STAGES.length - 1);
+    const stage = REC_LOAD_STAGES[_loadStageIdx];
+    if (msgEl) msgEl.textContent = stage.msg;
+    updateLoadPhaseDots(stage.phase);
+    if (_loadStageIdx >= REC_LOAD_STAGES.length - 1) {
+      clearInterval(_loadStageTimer);
+      _loadStageTimer = null;
+    }
+  }, 3800);
+}
+
+function stopLoadingStages() {
+  if (_loadStageTimer) { clearInterval(_loadStageTimer); _loadStageTimer = null; }
+  updateLoadPhaseDots(7); // all done
+}
+
+function updateLoadPhaseDots(activeIdx) {
+  for (let i = 0; i < 7; i++) {
+    const dot = document.getElementById(`rph${i}`);
+    if (!dot) continue;
+    if (i < activeIdx)      dot.className = 'load-phase-dot done';
+    else if (i === activeIdx) dot.className = 'load-phase-dot active';
+    else                    dot.className = 'load-phase-dot';
+  }
+}
+
+function heroCardHtml(p, idx) {
+  const lgCode  = p.league_code || 'EPL';
+  const adjPct  = Math.min(100, Math.round((p.quality_score || p.fit_score) * 100));
+  const agePct  = Math.min(100, Math.round(p.fit_score * 100));
+  const subPos  = p.sub_position || p.position || '';
+  const natFlag = p.nationality ? (NAT_FLAGS[p.nationality] || '') : '';
+  const natHtml = p.nationality ? ` · <span class="flag" title="${p.nationality}">${natFlag}</span> ${p.nationality}` : '';
+  const leagueFlag = LEAGUE_FLAGS[p.league_code] || '';
+  const avgMins = p.games > 0 ? Math.round(p.minutes / p.games) : 0;
+
+  // Use photo_url (standardised field) with tm_photo_url as fallback for older cache entries
+  const _photoSrc = p.photo_url || p.tm_photo_url || null;
+  const photoHtml = _photoSrc
+    ? `<img src="${_photoSrc}" alt="${p.name}" style="width:100%;height:100%;object-fit:cover;border-radius:50%" onerror="this.parentNode.textContent='${p.name.charAt(0)}'">`
+    : p.name.charAt(0);
+
+  const npxgStat = p.npxg_per90 != null && p.npxg_per90 !== p.xg_per90
+    ? `<div class="hero-stat-item" title="Non-penalty xG/90"><div class="sv">${p.npxg_per90}</div><div class="sl">npxG/90</div></div>`
+    : `<div class="hero-stat-item"><div class="sv">${p.xg_per90}</div><div class="sl">xG/90</div></div>`;
+
+  const valHtml = p.tm_value_m !== null
+    ? `<span class="badge badge-ok tm-value">TM £${p.tm_value_m}m</span>`
+    : `<span class="tm-na">Value unavailable</span>`;
+
+  return `
+    <div class="hero-rec-card${excludedPlayers.has(p.name) ? ' excluded-player' : ''}">
+      <div class="hero-rec-banner">Top Recommendation</div>
+      <div class="hero-rec-body">
+        <div class="hero-rec-photo">${photoHtml}</div>
+        <div class="hero-rec-main">
+          <div class="hero-rec-name">
+            ${p.name}${ageBadgeHtml(p.age)}
+            <span class="league-badge lg-${lgCode}">${leagueFlag} ${p.league}</span>
+          </div>
+          <div class="hero-rec-team">${p.team} · ${subPos}${natHtml}</div>
+          <div>
+            ${valHtml}${contractBadgeHtml(p.contract_expires, p.contract_urgency)}${injuryBadgeHtml(p.injury_summary)}${formBadgeHtml(p)}${trajectoryBadgeHtml(p)}${xgEffBadgeHtml(p)}${boxThreatBadgeHtml(p)}
+            ${p.data_source === 'fbref' ? '<span style="font-size:9px;background:#7c3aed;color:#fff;padding:1px 5px;border-radius:3px;margin-left:4px" title="Stats from FBref — xGChain is estimated">FBref</span>' : ''}
+          </div>
+        </div>
+        <div class="hero-rec-score">
+          <div class="big-score">${adjPct}</div>
+          <div class="score-label">Quality${p.ml_adaptation ? ' · ML' : ''}</div>
+          ${p.ml_confidence != null ? `<div style="font-size:11px;color:${p.ml_confidence>=80?'#4ade80':p.ml_confidence>=60?'#facc15':'#f87171'};margin-top:4px">Conf ${p.ml_confidence}%</div>` : ''}
+          ${p.style_fit_pct != null ? `<div style="margin-top:8px;width:80px">
+            <div class="style-fit-bar"><div class="style-fit-fill" style="width:${p.style_fit_pct}%"></div></div>
+            <div style="font-size:9px;color:#60a5fa;margin-top:2px;text-align:center">STYLE ${p.style_fit_pct}%</div>
+          </div>` : ''}
+        </div>
+      </div>
+      <div class="hero-rec-stats">
+        <div class="hero-stat-item"><div class="sv">${p.games}</div><div class="sl">Games</div></div>
+        <div class="hero-stat-item"><div class="sv">${p.goals}</div><div class="sl">Goals</div></div>
+        <div class="hero-stat-item"><div class="sv">${p.assists}</div><div class="sl">Assists</div></div>
+        ${p.saves_per90 != null
+          ? `<div class="hero-stat-item" title="Saves per 90 minutes (FPL)"><div class="sv">${p.saves_per90.toFixed(1)}</div><div class="sl">Sv/90</div></div>`
+          : npxgStat}
+        ${p.clean_sheet_rate != null
+          ? `<div class="hero-stat-item" title="Clean sheet rate (FPL)"><div class="sv">${Math.round(p.clean_sheet_rate*100)}%</div><div class="sl">CS Rate</div></div>`
+          : `<div class="hero-stat-item"><div class="sv">${p.xa_per90}</div><div class="sl">xA/90</div></div>`}
+        ${p.goals_prevented != null
+          ? `<div class="hero-stat-item" title="Goals prevented vs xGC (positive = over-performing)"><div class="sv">${p.goals_prevented > 0 ? '+' : ''}${p.goals_prevented.toFixed(1)}</div><div class="sl">Goals Prev</div></div>`
+          : p.def_actions_p90 != null
+            ? `<div class="hero-stat-item" title="Defensive actions (CBI+tackles) per 90 (FPL)"><div class="sv">${p.def_actions_p90.toFixed(1)}</div><div class="sl">Def/90</div></div>`
+            : `<div class="hero-stat-item" title="${p.seasons_blended > 1 ? p.seasons_blended+'-season weighted average' : 'Current season only'}"><div class="sv">${p.chain_per90}</div><div class="sl">Chain/90${p.seasons_blended > 1 ? ` <span style="font-size:8px;color:#94a3b8">${p.seasons_blended}sa</span>` : ''}</div></div>`}
+        ${p.xgc_per90 != null && p.def_actions_p90 != null
+          ? `<div class="hero-stat-item" title="Expected goals conceded per 90 (FPL)"><div class="sv">${p.xgc_per90.toFixed(2)}</div><div class="sl">xGC/90</div></div>`
+          : p.shots_per90 ? `<div class="hero-stat-item"><div class="sv">${p.shots_per90}</div><div class="sl">Shots/90</div></div>` : ''}
+        ${p.key_passes_per90 ? `<div class="hero-stat-item"><div class="sv">${p.key_passes_per90}</div><div class="sl">KP/90</div></div>` : ''}
+        <div class="hero-stat-item"><div class="sv">${(p.availability*100).toFixed(0)}%</div><div class="sl">Available</div></div>
+        ${avgMins > 0 ? `<div class="hero-stat-item" title="Average minutes per appearance"><div class="sv">${avgMins}'</div><div class="sl">Avg mins</div></div>` : ''}
+        ${p.value_for_money != null ? `<div class="hero-stat-item"><div class="sv">${p.value_for_money}</div><div class="sl">Val/Fit</div></div>` : ''}
+        ${p.injury_news ? `<div class="hero-stat-item" style="color:#fbbf24" title="${p.injury_news}"><div class="sv">⚠</div><div class="sl">${p.chance_playing != null ? p.chance_playing+'%' : 'Doubt'}</div></div>` : ''}
+      </div>
+      <div class="hero-rec-actions">
+        <label style="display:flex;align-items:center;gap:6px;cursor:pointer;font-size:12px;color:var(--muted)">
+          <input type="checkbox" class="comp-checkbox" data-name="${p.name}" onchange="toggleCompare(this)">
+          Compare
+        </label>
+        <button class="pos-override-btn" style="font-size:11px;padding:4px 10px"
+                onclick="openSimilarModal('${p.name.replace(/'/g,"\\'")}','${p.league_code || 'EPL'}')">
+          Similar →
+        </button>
+        <button class="pos-override-btn cant-sign-btn${excludedPlayers.has(p.name) ? ' cant-sign-active' : ''}"
+                style="font-size:11px;padding:4px 10px"
+                data-name="${p.name.replace(/"/g,'&quot;')}"
+                onclick="toggleExclude('${p.name.replace(/'/g,"\\'")}')">
+          ${excludedPlayers.has(p.name) ? '✓ Restore' : "Can't sign"}
+        </button>
+      </div>
+    </div>`;
+}
+
+// ── Position override buttons ─────────────────────────────────────────────────
+async function renderPosOverride(autoPos) {
+  const container = document.getElementById('posOverride');
+  container.innerHTML = '';
+
+  let positions = [];
+  try {
+    const res = await fetch('/api/positions');
+    positions = await res.json();
+  } catch(e) {
+    // fallback
+    positions = [
+      {code:'D',  label:'Defenders'},
+      {code:'M',  label:'Midfielders'},
+      {code:'F',  label:'Forwards'},
+    ];
+  }
+
+  positions.forEach(pos => {
+    const btn = document.createElement('button');
+    btn.className = 'pos-override-btn' +
+      (pos.code === autoPos ? ' auto-detected' : '') +
+      (pos.code === (selectedPosition || autoPos) ? ' active' : '');
+    btn.textContent = pos.label + (pos.code === autoPos ? ' ★' : '');
+    btn.title = pos.code === autoPos ? 'Auto-detected priority' : '';
+    btn.addEventListener('click', () => {
+      selectedPosition = pos.code;
+      selectedSubPos   = null;
+      // Re-render buttons to reflect new active state
+      container.querySelectorAll('.pos-override-btn').forEach((b, idx) => {
+        b.classList.toggle('active', positions[idx].code === selectedPosition);
+      });
+      // Immediately show sub-position buttons for this group (pre-search)
+      showStaticSubPosButtons(pos.code);
+      updateRecBtnLabel();
+    });
+    container.appendChild(btn);
+  });
+}
+
+// Show sub-position buttons for a group immediately (before results arrive)
+function showStaticSubPosButtons(groupCode) {
+  const subs = GROUP_SUBPOSITIONS[groupCode] || [];
+  const wrap = document.getElementById('subPosFilterWrap');
+  const container = document.getElementById('subPosFilter');
+  container.innerHTML = '';
+
+  if (subs.length < 2) { hide('subPosFilterWrap'); return; }
+  show('subPosFilterWrap');
+
+  const allBtn = document.createElement('button');
+  allBtn.className = 'pos-override-btn active';
+  allBtn.textContent = 'All';
+  allBtn.onclick = () => {
+    selectedSubPos = null;
+    container.querySelectorAll('button').forEach(b => b.classList.remove('active'));
+    allBtn.classList.add('active');
+    updateRecBtnLabel();
+    if (allRecommendations.length) {
+      const budget = document.getElementById('budgetSlider').value;
+      renderRecommendations(allRecommendations, budget, null);
+    }
+  };
+  container.appendChild(allBtn);
+
+  subs.forEach(([code, label]) => {
+    const btn = document.createElement('button');
+    btn.className = 'pos-override-btn';
+    btn.textContent = label;
+    btn.dataset.subCode = code;
+    btn.onclick = () => {
+      selectedSubPos = code;
+      container.querySelectorAll('button').forEach(b => b.classList.remove('active'));
+      btn.classList.add('active');
+      updateRecBtnLabel();
+      if (allRecommendations.length) {
+        const budget = document.getElementById('budgetSlider').value;
+        const filtered = allRecommendations.filter(p => p.position_code === code);
+        renderRecommendations(filtered, budget, null);
+      }
+    };
+    container.appendChild(btn);
+  });
+}
+
+// ── Analyse team ──────────────────────────────────────────────────────────────
+async function analyseTeam() {
+  const team = document.getElementById('teamSelect').value;
+  if (!team) return;
+
+  document.getElementById('analyseBtn').disabled = true;
+  hide('analyseError');
+  hide('resultsSection');
+  show('analyseLoader');
+
+  try {
+    const res = await fetch(`/api/analyze/${encodeURIComponent(team)}`);
+    const data = await res.json();
+    if (data.error) throw new Error(data.error);
+    analysisData = data;
+    squadData         = null; // clear cached squad on new team
+    styleData         = data.style || null;
+    selectedPosition  = data.priority_position;
+    selectedSubPos    = null;
+    allRecommendations = [];
+    applyTeamTheme(data.team);
+    renderResults(data);
+    renderPitchViz(data.positions);
+    renderStyleCard(data.style);
+    renderPosOverride(data.priority_position);
+    showStaticSubPosButtons(data.priority_position);
+    show('resultsSection');
+    switchTab('overview');
+    hide('plannerResults');
+    hide('plannerError');
+    loadSellCandidates(data.team);
+  } catch(e) {
+    document.getElementById('analyseError').textContent = '⚠ ' + e.message;
+    show('analyseError');
+  } finally {
+    hide('analyseLoader');
+    document.getElementById('analyseBtn').disabled = false;
+  }
+}
+
+// ── Render results ────────────────────────────────────────────────────────────
+function renderResults(d) {
+  const ov = d.overview;
+
+  setText('resultsTitle', `${d.team} — ${ov.games} games played`);
+
+  // Verdict
+  const isDefWeak = ov.primary_weakness === 'defensive';
+  const verdictIcon  = document.getElementById('verdictIcon');
+  const verdictBadge = document.getElementById('verdictBadge');
+
+  verdictIcon.textContent  = isDefWeak ? '🛡️' : '⚽';
+  setText('verdictTitle', isDefWeak
+    ? 'Primary weakness: Defensive'
+    : 'Primary weakness: Attacking');
+  setText('verdictDesc', isDefWeak
+    ? `Conceding ${ov.goals_against} goals vs ${ov.xg_against.toFixed(1)} xGA — ${eff_label(ov.def_efficiency)}`
+    : `Scoring ${ov.goals_for} goals vs ${ov.xg_for.toFixed(1)} xG — ${eff_label(ov.att_efficiency)}`);
+  verdictBadge.textContent = isDefWeak ? 'Defensive Issue' : 'Attacking Issue';
+  verdictBadge.className   = 'badge ' + (isDefWeak ? 'badge-warn' : 'badge-blue');
+
+  // Stats grid
+  const statGrid = document.getElementById('statGrid');
+  statGrid.innerHTML = '';
+  const stats = [
+    { val: ov.goals_for,              lbl: 'Goals Scored'      },
+    { val: ov.xg_for.toFixed(1),      lbl: 'xG For'            },
+    { val: ov.goals_against,           lbl: 'Goals Conceded'    },
+    { val: ov.xg_against.toFixed(1),   lbl: 'xG Against'        },
+    { val: (ov.att_efficiency*100).toFixed(0)+'%', lbl: 'Attack Efficiency' },
+    { val: (ov.def_efficiency*100).toFixed(0)+'%', lbl: 'Defence Efficiency'},
+  ];
+  stats.forEach(s => {
+    statGrid.innerHTML += `
+      <div class="stat-box">
+        <div class="val">${s.val}</div>
+        <div class="lbl">${s.lbl}</div>
+      </div>`;
+  });
+
+  // xG chart
+  if (perfChartInstance) perfChartInstance.destroy();
+  const ctx = document.getElementById('perfChart').getContext('2d');
+  perfChartInstance = new Chart(ctx, {
+    type: 'bar',
+    data: {
+      labels: ['Goals Scored', 'xG For', 'Goals Conceded', 'xG Against'],
+      datasets: [{
+        data: [ov.goals_for, ov.xg_for, ov.goals_against, ov.xg_against],
+        backgroundColor: [
+          'rgba(74,222,128,.7)', 'rgba(74,222,128,.3)',
+          'rgba(248,113,113,.7)', 'rgba(248,113,113,.3)',
+        ],
+        borderRadius: 6,
+      }]
+    },
+    options: {
+      plugins: { legend: { display: false } },
+      scales: {
+        x: { ticks: { color: '#9ca3af' }, grid: { color: '#2d3148' } },
+        y: { ticks: { color: '#9ca3af' }, grid: { color: '#2d3148' } },
+      }
+    }
+  });
+
+  // Position cards
+  const posGrid = document.getElementById('posGrid');
+  posGrid.innerHTML = '';
+  const posOrder = ['GK','D','M','F'];
+  posOrder.forEach(pos => {
+    const data = d.positions[pos];
+    if (!data) return;
+    const isPriority = pos === d.priority_position;
+    const avail  = (data.avg_availability * 100).toFixed(0);
+    const chain  = data.chain_per90.toFixed(2);
+    const ws     = (data.weakness_score * 100).toFixed(0);
+
+    posGrid.innerHTML += `
+      <div class="pos-card ${isPriority ? 'priority' : ''}">
+        ${isPriority ? '<div class="priority-tag">⚠ Priority</div>' : ''}
+        <div class="pos-name">${data.label} <span style="color:var(--muted);font-weight:400;font-size:12px">(${data.num_players})</span></div>
+        <div class="metric"><span class="mk">Availability</span><span class="mv">${avail}%</span></div>
+        <div class="bar-wrap"><div class="bar-fill ${isPriority?'red':''}" style="width:${avail}%"></div></div>
+        <div class="metric"><span class="mk">xGChain / 90</span><span class="mv">${chain}</span></div>
+        <div class="metric"><span class="mk">Weakness score</span><span class="mv">${ws}/100</span></div>
+      </div>`;
+  });
+
+  // Last 10 form
+  renderForm(d.overview.form_last10);
+
+  // Recommend step title
+  const posLabel = d.priority_label;
+  setText('recommendTitle',
+    `Recommended signing priority: ${posLabel} — set your budget`);
+
+  hide('recResults');
+  hide('recError');
+}
+
+function renderForm(f) {
+  if (!f) return;
+  const el = document.getElementById('formLast10');
+
+  // Build W/D/L indicators — we only know totals not sequence,
+  // so show summary badges + key stats side by side
+  const wdlHtml = `
+    <div class="form-wdl">
+      ${Array(f.wins).fill('<span class="form-w">W</span>').join('')}
+      ${Array(f.draws).fill('<span class="form-d">D</span>').join('')}
+      ${Array(f.losses).fill('<span class="form-l">L</span>').join('')}
+    </div>`;
+
+  const attTrend = f.att_efficiency >= 1.0
+    ? `<span style="color:var(--accent)">+${((f.att_efficiency-1)*100).toFixed(0)}%</span>`
+    : `<span style="color:var(--warn)">${((f.att_efficiency-1)*100).toFixed(0)}%</span>`;
+  const defTrend = f.def_efficiency <= 1.0
+    ? `<span style="color:var(--accent)">${((f.def_efficiency-1)*100).toFixed(0)}%</span>`
+    : `<span style="color:var(--warn)">+${((f.def_efficiency-1)*100).toFixed(0)}%</span>`;
+
+  el.innerHTML = `
+    <div class="form-block">
+      ${wdlHtml}
+      <div class="form-divider"></div>
+      <div class="form-stat"><div class="fv">${f.goals_for}</div><div class="fl">Goals</div></div>
+      <div class="form-stat"><div class="fv">${f.xg_for.toFixed(1)}</div><div class="fl">xG</div></div>
+      <div class="form-divider"></div>
+      <div class="form-stat"><div class="fv">${f.goals_against}</div><div class="fl">Conceded</div></div>
+      <div class="form-stat"><div class="fv">${f.xg_against.toFixed(1)}</div><div class="fl">xGA</div></div>
+      <div class="form-divider"></div>
+      <div class="form-stat"><div class="fv">${attTrend}</div><div class="fl">Att eff</div></div>
+      <div class="form-stat"><div class="fv">${defTrend}</div><div class="fl">Def eff</div></div>
+    </div>`;
+}
+
+// ── Transfer Window (sell candidates + war chest) ────────────────────────────
+async function loadSellCandidates(team) {
+  show('sellSection');
+  show('sellLoader');
+  hide('sellContent');
+  hide('sellError');
+
+  try {
+    const res  = await fetch(`/api/sell_candidates?team=${encodeURIComponent(team)}`);
+    const data = await res.json();
+    if (data.error) throw new Error(data.error);
+
+    sellCandidates = data.sell_candidates;
+    selectedSells  = new Set();
+    renderSellTable(sellCandidates);
+    updateWarChest();
+    show('sellContent');
+  } catch(e) {
+    document.getElementById('sellError').textContent = '⚠ ' + e.message;
+    show('sellError');
+  } finally {
+    hide('sellLoader');
+  }
+}
+
+function renderSellTable(players) {
+  const container = document.getElementById('sellTable');
+  if (!players.length) {
+    container.innerHTML = '<div style="color:var(--muted);font-size:13px">No squad data available.</div>';
+    return;
+  }
+
+  const labelCls = { 'Good sell': 'sell-good', 'Consider selling': 'sell-consider', 'Keep': 'sell-keep' };
+
+  let html = `
+    <table class="sell-table">
+      <thead>
+        <tr>
+          <th></th>
+          <th>Player</th>
+          <th>Pos</th>
+          <th>Age</th>
+          <th>TM Value</th>
+          <th>Chain/90</th>
+          <th>Avail</th>
+          <th>Verdict</th>
+          <th>Reasoning</th>
+        </tr>
+      </thead>
+      <tbody>`;
+
+  players.forEach(p => {
+    const valStr  = p.tm_value_m != null ? `£${p.tm_value_m}m` : '—';
+    const ageStr  = p.age != null ? p.age : '—';
+    const cls     = labelCls[p.sell_label] || 'sell-keep';
+    html += `
+      <tr>
+        <td><input type="checkbox" data-name="${p.name}" data-value="${p.tm_value_m || 0}"
+                   onchange="toggleSell(this)"></td>
+        <td style="font-weight:600">${p.name}</td>
+        <td style="color:var(--muted)">${p.position_label}</td>
+        <td style="color:var(--muted)">${ageStr}</td>
+        <td style="font-weight:700;color:var(--accent)">${valStr}</td>
+        <td>${p.chain_per90}</td>
+        <td>${(p.availability * 100).toFixed(0)}%</td>
+        <td><span class="sell-badge ${cls}">${p.sell_label}</span></td>
+        <td style="color:var(--muted);font-size:11px">${p.sell_reasoning}</td>
+      </tr>`;
+  });
+
+  html += `</tbody></table>`;
+  container.innerHTML = html;
+}
+
+function toggleSell(checkbox) {
+  const name = checkbox.dataset.name;
+  if (checkbox.checked) {
+    selectedSells.add(name);
+  } else {
+    selectedSells.delete(name);
+  }
+  updateWarChest();
+}
+
+function updateWarChest() {
+  const sellIncome = [...selectedSells].reduce((sum, name) => {
+    const p = sellCandidates.find(c => c.name === name);
+    return sum + (p?.tm_value_m || 0);
+  }, 0);
+
+  const cash  = parseFloat(document.getElementById('cashBudgetInput').value) || 0;
+  const total = Math.round(sellIncome + cash);
+  const count = selectedSells.size;
+
+  document.getElementById('sellIncomeDisplay').textContent =
+    count > 0
+      ? `${count} player${count > 1 ? 's' : ''} selected — £${Math.round(sellIncome)}m income`
+      : 'No players selected — £0m income';
+
+  document.getElementById('warChestDisplay').textContent   = `£${total}m`;
+  document.getElementById('warChestBreakdown').textContent =
+    `£${Math.round(sellIncome)}m (sales) + £${Math.round(cash)}m (cash)`;
+  document.getElementById('planWithWarChestBtn').dataset.budget = total;
+}
+
+function planWithWarChest() {
+  const total  = parseInt(document.getElementById('planWithWarChestBtn').dataset.budget) || 50;
+  const capped = Math.min(total, 600);
+  const slider = document.getElementById('plannerBudgetSlider');
+  slider.value = capped;
+  document.getElementById('plannerBudgetVal').textContent = `£${capped}m`;
+  switchTab('planner');
+  switchSubTab('planner', 'optimizer');
+  window.scrollTo({ top: 0, behavior: 'smooth' });
+  runPlanner();
+}
+
+// ── Recommendations ───────────────────────────────────────────────────────────
+async function getRecommendations() {
+  if (!analysisData) return;
+
+  const budget  = document.getElementById('budgetSlider').value;
+  const usePos  = selectedPosition || analysisData.priority_position;
+  document.getElementById('recBtn').disabled = true;
+  hide('recError');
+  hide('recResults');
+  show('recLoader');
+  startLoadingStages();
+
+  try {
+    const params = new URLSearchParams({
+      team:     analysisData.team,
+      position: usePos,
+      budget:   budget,
+    });
+    const res  = await fetch(`/api/recommend?${params}`);
+    const data = await res.json();
+    if (data.error) throw new Error(data.error);
+
+    allRecommendations = data.recommendations;
+    if (data.style) styleData = data.style;
+    _similarBudget = parseFloat(budget);
+    _similarGames  = analysisData ? (analysisData.overview?.games || 30) : 30;
+    // Don't reset selectedSubPos here — preserve any pre-selection the user made
+    buildSubPosFilter(data.recommendations);  // will auto-apply selectedSubPos if set
+    renderTicker(data.recommendations);
+    renderStyleNote(data.style, data.weights_used);
+    // Only render all recommendations if no sub-pos pre-selected (buildSubPosFilter handles it)
+    if (!selectedSubPos) {
+      renderRecommendations(data.recommendations, budget, data.scouting_report);
+    } else {
+      // Still render scouting report text even when filtered
+      const el = document.getElementById('scoutReportBox');
+      if (el && data.scouting_report) { el.innerHTML = `<div class="scout-report">📋 <strong>Top pick:</strong> ${data.scouting_report}</div>`; }
+    }
+    show('recResults');
+  } catch(e) {
+    document.getElementById('recError').textContent = '⚠ ' + e.message;
+    show('recError');
+  } finally {
+    stopLoadingStages();
+    hide('recLoader');
+    document.getElementById('recBtn').disabled = false;
+  }
+}
+
+function buildSubPosFilter(players) {
+  const groupCode = selectedPosition || (analysisData && analysisData.priority_position);
+  const subs = GROUP_SUBPOSITIONS[groupCode] || [];
+  const codesInResults = new Set(players.map(p => p.position_code).filter(Boolean));
+  const wrap = document.getElementById('subPosFilterWrap');
+  const container = document.getElementById('subPosFilter');
+  container.innerHTML = '';
+
+  if (subs.length < 2) { hide('subPosFilterWrap'); return; }
+  show('subPosFilterWrap');
+
+  const allBtn = document.createElement('button');
+  allBtn.className = 'pos-override-btn' + (selectedSubPos ? '' : ' active');
+  allBtn.textContent = 'All';
+  allBtn.onclick = () => {
+    selectedSubPos = null;
+    container.querySelectorAll('button').forEach(b => b.classList.remove('active'));
+    allBtn.classList.add('active');
+    updateRecBtnLabel();
+    const budget = document.getElementById('budgetSlider').value;
+    renderRecommendations(allRecommendations, budget, null);
+  };
+  container.appendChild(allBtn);
+
+  subs.forEach(([code, label]) => {
+    const present = codesInResults.has(code);
+    const btn = document.createElement('button');
+    btn.className = 'pos-override-btn' + (code === selectedSubPos ? ' active' : '');
+    btn.textContent = label;
+    btn.dataset.subCode = code;
+    btn.style.opacity = present ? '1' : '0.4';
+    btn.title = present ? '' : 'No players at this position in current results';
+    btn.onclick = () => {
+      if (!present) return;
+      selectedSubPos = code;
+      container.querySelectorAll('button').forEach(b => b.classList.remove('active'));
+      btn.classList.add('active');
+      updateRecBtnLabel();
+      const budget = document.getElementById('budgetSlider').value;
+      const filtered = allRecommendations.filter(p => p.position_code === code);
+      renderRecommendations(filtered, budget, null);
+    };
+    container.appendChild(btn);
+  });
+
+  // Auto-apply pre-selected sub-pos
+  if (selectedSubPos && codesInResults.has(selectedSubPos)) {
+    const budget = document.getElementById('budgetSlider').value;
+    const filtered = allRecommendations.filter(p => p.position_code === selectedSubPos);
+    renderRecommendations(filtered, budget, null);
+  }
+}
+
+// ── Squad planner ─────────────────────────────────────────────────────────────
+let plannerMaxSignings = 3;
+
+function setPlannerSignings(n) {
+  plannerMaxSignings = n;
+  document.querySelectorAll('#maxSigningsBtns button').forEach((b, i) => {
+    b.classList.toggle('active', i + 1 === n);
+  });
+}
+
+async function runPlanner() {
+  if (!analysisData) return;
+  const budget = document.getElementById('plannerBudgetSlider').value;
+  document.getElementById('plannerBtn').disabled = true;
+  hide('plannerError');
+  hide('plannerResults');
+  show('plannerLoader');
+
+  try {
+    const params = new URLSearchParams({
+      team:         analysisData.team,
+      budget:       budget,
+      max_signings: plannerMaxSignings,
+    });
+    if (excludedPlayers.size > 0) {
+      params.set('exclude', [...excludedPlayers].join(','));
+    }
+    const res  = await fetch(`/api/optimize_budget?${params}`);
+    const data = await res.json();
+    if (data.error) throw new Error(data.error);
+    renderStrategies(data.strategies, budget);
+    show('plannerResults');
+  } catch(e) {
+    document.getElementById('plannerError').textContent = '⚠ ' + e.message;
+    show('plannerError');
+  } finally {
+    hide('plannerLoader');
+    document.getElementById('plannerBtn').disabled = false;
+  }
+}
+
+async function runAutoPlanner() {
+  if (!analysisData) return;
+  const budget = document.getElementById('plannerBudgetSlider').value;
+  document.getElementById('autoOptBtn').disabled = true;
+  document.getElementById('plannerBtn').disabled = true;
+  hide('plannerError');
+  hide('plannerResults');
+  show('plannerLoader');
+
+  try {
+    const params = new URLSearchParams({ team: analysisData.team, budget, auto: 'true' });
+    if (excludedPlayers.size > 0) params.set('exclude', [...excludedPlayers].join(','));
+    const res  = await fetch(`/api/optimize_budget?${params}`);
+    const data = await res.json();
+    if (data.error) throw new Error(data.error);
+    renderStrategies(data.strategies, budget);
+    show('plannerResults');
+  } catch(e) {
+    document.getElementById('plannerError').textContent = '⚠ ' + e.message;
+    show('plannerError');
+  } finally {
+    hide('plannerLoader');
+    document.getElementById('autoOptBtn').disabled = false;
+    document.getElementById('plannerBtn').disabled = false;
+  }
+}
+
+const POS_COLOURS = { GK: '#a78bfa', D: '#60a5fa', M: '#34d399', F: '#f87171' };
+const POS_LABELS  = { GK: 'Goalkeeper', D: 'Defender', M: 'Midfielder', F: 'Striker' };
+
+function strategyTitle(slots) {
+  const posCounts = {};
+  slots.forEach(sl => { posCounts[sl.pos] = (posCounts[sl.pos] || 0) + 1; });
+  const uniq = Object.keys(posCounts);
+  const n    = slots.length;
+  const has  = p => !!posCounts[p];
+  if (n >= 5)                              return 'Major squad overhaul';
+  if (n === 1)                             return POS_LABELS[uniq[0]] + ' reinforcement';
+  if (has('F') && !has('D') && !has('GK') && !has('M')) return 'Attack-only';
+  if (has('D') && !has('F') && !has('GK') && !has('M')) return 'Defence-only';
+  if (has('M') && !has('F') && !has('D'))  return 'Midfield reinforcement';
+  if (has('F') && has('M') && !has('D'))   return 'Attack + Midfield';
+  if (has('D') && has('M') && !has('F'))   return 'Defence + Midfield';
+  if (has('D') && has('F') && !has('M'))   return 'Attack + Defence';
+  if (uniq.length >= 3)                    return 'Balanced rebuild';
+  return 'Balanced';
+}
+
+function renderStrategies(strategies, budget) {
+  const el = document.getElementById('plannerResults');
+
+  if (!strategies || strategies.length === 0) {
+    el.innerHTML = '<div style="color:var(--muted);font-size:14px">No viable strategies found. Try increasing budget or max signings.</div>';
+    return;
+  }
+
+  el.innerHTML = `
+    <div class="section-title" style="margin-bottom:12px">
+      Top ${strategies.length} budget strategies · £${budget}m total
+    </div>
+    <div class="strategy-grid" id="strategyGrid"></div>`;
+
+  const grid = document.getElementById('strategyGrid');
+
+  strategies.forEach((s, i) => {
+    const isBest     = i === 0;
+    const title      = strategyTitle(s.slots);
+    const totalSpend = s.total_spend;
+
+    const totalBudget  = parseFloat(budget);
+    const savings      = Math.max(0, totalBudget - totalSpend);
+    const savingsPct   = (savings / totalBudget * 100).toFixed(1);
+
+    const barSegs = s.slots.map(sl => {
+      const pct = (sl.budget / totalBudget * 100).toFixed(1);
+      return `<div class="alloc-segment" style="width:${pct}%;background:${POS_COLOURS[sl.pos] || '#666'}" title="${POS_LABELS[sl.pos]}: £${sl.budget}m"></div>`;
+    }).join('');
+    const remainderSeg = savings > 0
+      ? `<div class="alloc-remainder" style="width:${savingsPct}%" title="Saving: £${savings}m"></div>`
+      : '';
+
+    const pickCards = s.slots.map(sl => {
+      const p      = sl.player;
+      const fitPct = Math.round(p.fit_score * 100);
+      const valStr = p.tm_value_m != null ? `£${p.tm_value_m}m TM value` : 'Value unknown';
+      return `
+        <div class="pick-card">
+          <div class="pick-pos">${POS_LABELS[sl.pos]}</div>
+          <div class="pick-name">${p.name}${p.age ? ` <span style="font-size:11px;color:var(--muted)">· ${p.age}</span>` : ''}</div>
+          <div class="pick-team">${p.team} · ${p.league}</div>
+          <div class="pick-budget">Slot budget: £${sl.budget}m</div>
+          <div class="pick-fit">Fit: ${fitPct}% · ${valStr}</div>
+        </div>`;
+    }).join('');
+
+    const allocSummary = s.slots.map(sl => `${sl.pos}: £${sl.budget}m`).join(' · ');
+
+    grid.innerHTML += `
+      <div class="strategy-card ${isBest ? 'best' : ''}">
+        <div class="strategy-header">
+          <div class="strategy-rank ${i===0?'gold':''}">${i+1}</div>
+          <div class="strategy-title">
+            ${isBest ? '⭐ ' : ''}${title}
+            <div style="font-size:12px;font-weight:400;color:var(--muted);margin-top:2px">${allocSummary}</div>
+          </div>
+          <div class="strategy-gain">+${(s.total_gain).toFixed(3)} gain</div>
+        </div>
+        <div class="alloc-bar">${barSegs}${remainderSeg}</div>
+        <div style="font-size:11px;color:var(--muted);margin-bottom:12px;display:flex;gap:16px">
+          <span>Spend: <strong style="color:var(--text)">£${totalSpend}m</strong></span>
+          ${savings > 0 ? `<span style="color:var(--accent)">Saves: £${savings}m</span>` : ''}
+        </div>
+        <div class="strategy-picks">${pickCards}</div>
+      </div>`;
+  });
+}
+
+// ── Recommendations ───────────────────────────────────────────────────────────
+function renderRecommendations(players, budget, scoutingReport) {
+  clearComparison();
+  const usePos  = selectedPosition || analysisData.priority_position;
+  const posLabelMap = {GK:'Goalkeeper', D:'Defenders', M:'Midfielders', F:'Forwards'};
+  const posLabel = posLabelMap[usePos] || analysisData.priority_label;
+  setText('recListTitle',
+    `Top ${players.length} ${posLabel} targets within £${budget}m · 5 leagues`);
+
+  // Scouting report
+  const scoutBox = document.getElementById('scoutReportBox');
+  scoutBox.innerHTML = '';
+  if (scoutingReport) {
+    scoutBox.innerHTML = `<div class="scout-report">📋 <strong>Top pick:</strong> ${scoutingReport}</div>`;
+  }
+
+  const list = document.getElementById('playerList');
+  list.innerHTML = '';
+
+  if (players.length === 0) {
+    list.innerHTML = '<div style="color:var(--muted);font-size:14px">No players found within budget. Try increasing it.</div>';
+    return;
+  }
+
+  // Info note
+  const tmHits  = players.filter(p => p.tm_value_m !== null).length;
+  const mlHits  = players.filter(p => p.ml_adaptation).length;
+  const mlNote  = mlHits > 0
+    ? ` XGBoost ML adaptation factors used for ${mlHits}/${players.length} players (replaces fixed league multipliers).`
+    : '';
+  const existingNote = document.getElementById('recInfoNote');
+  if (existingNote) existingNote.remove();
+  const infoDiv = document.createElement('div');
+  infoDiv.id = 'recInfoNote';
+  infoDiv.className = 'info-note';
+  infoDiv.textContent = `Ranked by quality score (best player within budget, not best bargain). Age-adjusted score shown below for context. TM values fetched for ${tmHits}/${players.length} players.${mlNote}`;
+  list.before(infoDiv);
+
+  players.forEach((p, i) => {
+    // #1 pick gets the hero card treatment
+    if (i === 0) {
+      list.innerHTML += heroCardHtml(p, i);
+      if (players.length > 1) {
+        list.innerHTML += `<div class="section-title" style="margin:18px 0 10px;padding-left:4px">Also worth considering</div>`;
+      }
+      return;
+    }
+
+    const adjPct = Math.min(100, Math.round((p.quality_score || p.fit_score) * 100));
+    const agePct = Math.min(100, Math.round(p.fit_score * 100));
+    const lgCode = p.league_code || 'EPL';
+    const valHtml = p.tm_value_m !== null
+      ? `<span class="badge badge-ok tm-value">TM £${p.tm_value_m}m</span>`
+      : `<span class="tm-na">Value unavailable</span>`;
+
+    const subPos = p.sub_position || p.position || '';
+    const valForMoney = p.value_for_money != null
+      ? `<div class="pstat"><div class="sv">${p.value_for_money}</div><div class="sl">Val/Fit</div></div>`
+      : '';
+
+    const contractHtml = contractBadgeHtml(p.contract_expires, p.contract_urgency);
+    const injHtml = injuryBadgeHtml(p.injury_summary);
+    const natFlag = p.nationality ? (NAT_FLAGS[p.nationality] || '') : '';
+    const natHtml = p.nationality
+      ? ` · <span class="flag" title="${p.nationality}">${natFlag}</span> ${p.nationality}`
+      : '';
+    const leagueFlag = LEAGUE_FLAGS[p.league_code] || '';
+    const avgMins = p.games > 0 ? Math.round(p.minutes / p.games) : 0;
+
+    list.innerHTML += `
+      <div class="player-card${excludedPlayers.has(p.name) ? ' excluded-player' : ''}" style="animation-delay:${i * 60}ms">
+        <div class="rank ${rankMedal(i)}">${i+1}</div>
+        <div class="player-photo-wrap">
+          ${(p.photo_url || p.tm_photo_url)
+            ? `<img src="${p.photo_url || p.tm_photo_url}" alt="${p.name}" style="width:100%;height:100%;object-fit:cover;border-radius:50%" onerror="this.parentNode.textContent='${p.name.charAt(0)}'">`
+            : p.name.charAt(0)}
+        </div>
+        <div class="player-info">
+          <div class="pname">
+            ${p.name}${ageBadgeHtml(p.age)}
+            <span class="league-badge lg-${lgCode}">${leagueFlag} ${p.league}</span>
+          </div>
+          <div class="pteam">${p.team} · ${subPos}${natHtml}</div>
+          <div style="margin-top:6px">${valHtml}${contractHtml}${injHtml}${formBadgeHtml(p)}${trajectoryBadgeHtml(p)}${xgEffBadgeHtml(p)}${boxThreatBadgeHtml(p)}${p.data_source==='fbref'?'<span style="font-size:9px;background:#7c3aed;color:#fff;padding:1px 5px;border-radius:3px;margin-left:4px" title="Stats from FBref — xGChain is estimated">FBref</span>':''}</div>
+        </div>
+        <div class="player-stats">
+          <div class="pstat"><div class="sv">${p.games}</div><div class="sl">Games</div></div>
+          <div class="pstat"><div class="sv">${p.goals}</div><div class="sl">Goals</div></div>
+          <div class="pstat"><div class="sv">${p.assists}</div><div class="sl">Assists</div></div>
+          ${p.saves_per90 != null
+            ? `<div class="pstat" title="Saves per 90 minutes (FPL)"><div class="sv">${p.saves_per90.toFixed(1)}</div><div class="sl">Sv/90</div></div>`
+            : p.npxg_per90 != null && p.npxg_per90 !== p.xg_per90
+              ? `<div class="pstat" title="Non-penalty xG/90 — removes penalty taker inflation"><div class="sv">${p.npxg_per90}</div><div class="sl">npxG/90</div></div>`
+              : `<div class="pstat"><div class="sv">${p.xg_per90}</div><div class="sl">xG/90</div></div>`}
+          ${p.clean_sheet_rate != null
+            ? `<div class="pstat" title="Clean sheet rate (FPL)"><div class="sv">${Math.round(p.clean_sheet_rate*100)}%</div><div class="sl">CS Rate</div></div>`
+            : `<div class="pstat"><div class="sv">${p.xa_per90}</div><div class="sl">xA/90</div></div>`}
+          ${p.goals_prevented != null
+            ? `<div class="pstat" title="Goals prevented vs xGC (positive = over-performing)"><div class="sv">${p.goals_prevented > 0 ? '+' : ''}${p.goals_prevented.toFixed(1)}</div><div class="sl">Goals Prev</div></div>`
+            : p.def_actions_p90 != null
+              ? `<div class="pstat" title="Defensive actions per 90 (CBI+tackles, FPL)"><div class="sv">${p.def_actions_p90.toFixed(1)}</div><div class="sl">Def/90</div></div>`
+              : `<div class="pstat" title="${p.seasons_blended > 1 ? p.seasons_blended+'-season weighted average (50/30/20)' : 'Current season only'}"><div class="sv">${p.chain_per90}</div><div class="sl">Chain/90${p.seasons_blended > 1 ? `<span style="font-size:8px;color:#94a3b8"> ${p.seasons_blended}sa</span>` : ''}</div></div>`}
+          ${p.xgc_per90 != null && p.def_actions_p90 != null
+            ? `<div class="pstat" title="Expected goals conceded per 90 (FPL)"><div class="sv">${p.xgc_per90.toFixed(2)}</div><div class="sl">xGC/90</div></div>`
+            : p.shots_per90 ? `<div class="pstat" title="Shots per 90"><div class="sv">${p.shots_per90}</div><div class="sl">Shots/90</div></div>` : ''}
+          ${p.key_passes_per90 ? `<div class="pstat" title="Key passes per 90"><div class="sv">${p.key_passes_per90}</div><div class="sl">KP/90</div></div>` : ''}
+          <div class="pstat"><div class="sv">${(p.availability*100).toFixed(0)}%</div><div class="sl">Available</div></div>
+          ${avgMins > 0 ? `<div class="pstat" title="Average minutes per appearance"><div class="sv">${avgMins}'</div><div class="sl">Avg mins</div></div>` : ''}
+          ${valForMoney}
+          ${p.injury_news ? `<div class="pstat" style="color:#fbbf24" title="${p.injury_news}"><div class="sv">⚠</div><div class="sl">${p.chance_playing != null ? p.chance_playing+'%' : 'Doubt'}</div></div>` : ''}
+        </div>
+        <div class="fit-score">
+          ${adjPct}<br><span class="fsl">QUALITY${p.ml_adaptation ? ' · ML' : ''}</span>
+          ${p.ml_confidence != null ? `<div style="font-size:9px;color:${p.ml_confidence>=80?'#4ade80':p.ml_confidence>=60?'#facc15':'#f87171'};margin-top:2px">CONF ${p.ml_confidence}%</div>` : ''}
+          <div class="raw-score">Age adj: ${agePct}</div>
+          ${p.style_fit_pct != null ? `<div class="style-fit-bar" style="margin-top:6px"><div class="style-fit-fill" style="width:${p.style_fit_pct}%"></div></div><div style="font-size:9px;color:#60a5fa;margin-top:2px">STYLE ${p.style_fit_pct}%</div>` : ''}
+        </div>
+        <div style="display:flex;flex-direction:column;gap:6px;align-items:center;flex-shrink:0">
+          <label style="display:flex;flex-direction:column;align-items:center;gap:2px;cursor:pointer">
+            <input type="checkbox" class="comp-checkbox" data-name="${p.name}"
+                   onchange="toggleCompare(this)">
+            <span style="font-size:9px;color:var(--muted);text-transform:uppercase;letter-spacing:.5px">Compare</span>
+          </label>
+          <button class="pos-override-btn" style="font-size:10px;padding:3px 8px;white-space:nowrap"
+                  onclick="openSimilarModal('${p.name.replace(/'/g,"\\'")}','${p.league_code || 'EPL'}')">
+            Similar →
+          </button>
+          <button class="pos-override-btn cant-sign-btn${excludedPlayers.has(p.name) ? ' cant-sign-active' : ''}"
+                  style="font-size:10px;padding:3px 8px;white-space:nowrap"
+                  data-name="${p.name.replace(/"/g,'&quot;')}"
+                  onclick="toggleExclude('${p.name.replace(/'/g,"\\'")}')">
+            ${excludedPlayers.has(p.name) ? '✓ Restore' : "Can't sign"}
+          </button>
+        </div>
+      </div>`;
+  });
+
+  renderVizCharts(players);
+  updateExcludeBadge();
+}
+
+// ── Playing style ─────────────────────────────────────────────────────────────
+function renderStyleCard(style) {
+  const el = document.getElementById('styleCard');
+  if (!el) return;
+  if (!style) { el.innerHTML = ''; return; }
+
+  const m = style.metrics || {};
+  const conf = m.confidence != null ? `${Math.round(m.confidence * 100)}% confidence` : '';
+
+  // Mini radar of archetype scores if available
+  const archScores = m.arch_scores || {};
+  const archList   = Object.entries(archScores).sort((a,b) => b[1]-a[1]);
+  const barsHtml   = archList.map(([name, score]) => {
+    const max    = archList[0][1] || 1;
+    const pct    = Math.round(score / max * 100);
+    const active = name === style.archetype;
+    return `<div style="display:flex;align-items:center;gap:8px;margin-bottom:5px">
+      <div style="width:110px;font-size:11px;font-weight:${active?'800':'400'};color:${active?'var(--accent2)':'var(--muted)'}">${style.icon && active ? style.icon + ' ' : ''}${name}</div>
+      <div style="flex:1;height:5px;background:var(--border);border-radius:999px;overflow:hidden">
+        <div style="height:100%;width:${pct}%;background:${active?'var(--accent2)':'var(--border)'};border-radius:999px;transition:width .4s"></div>
+      </div>
+      <div style="font-size:11px;color:var(--muted);width:32px;text-align:right">${pct}%</div>
+    </div>`;
+  }).join('');
+
+  el.innerHTML = `
+    <div class="style-card">
+      <div class="style-icon">${style.icon || '⚽'}</div>
+      <div style="flex:1">
+        <div class="style-name">${style.archetype}${conf ? ` <span style="font-size:11px;font-weight:400;color:var(--muted)">(${conf})</span>` : ''}</div>
+        <div class="style-desc">${style.desc || ''}</div>
+        <div class="style-metrics">
+          ${m.att_rate   != null ? `<div class="style-metric"><span class="smv">${m.att_rate}</span> <span class="sml">xG/game</span></div>` : ''}
+          ${m.def_rate   != null ? `<div class="style-metric"><span class="smv">${m.def_rate}</span> <span class="sml">xGA/game</span></div>` : ''}
+          ${m.possession_score != null ? `<div class="style-metric"><span class="smv">${m.possession_score}</span> <span class="sml">chain intensity</span></div>` : ''}
+        </div>
+      </div>
+      <div style="min-width:200px">${barsHtml}</div>
+    </div>`;
+}
+
+// ── Similar players ───────────────────────────────────────────────────────────
+let _similarBudget = 9999;
+let _similarGames  = 30;
+
+function openSimilarModal(name, leagueCode) {
+  document.getElementById('similarModal').classList.add('open');
+  document.getElementById('similarTitle').textContent   = `Players similar to ${name}`;
+  document.getElementById('similarSubtitle').textContent = 'Cosine similarity on xG/90, xA/90, Chain/90, Availability · filtered to budget';
+  document.getElementById('similarList').innerHTML  = '';
+  document.getElementById('similarError').classList.add('hidden');
+  show('similarLoader');
+
+  const pos = analysisData ? (selectedPosition || analysisData.priority_position) : '';
+  const budget = _similarBudget || 9999;
+
+  fetch(`/api/similar?name=${encodeURIComponent(name)}&position=${pos}&budget=${budget}&games=${_similarGames}`)
+    .then(r => r.json())
+    .then(data => {
+      hide('similarLoader');
+      if (data.error && !data.similar?.length) {
+        document.getElementById('similarError').textContent = '⚠ ' + data.error;
+        show('similarError');
+        return;
+      }
+      renderSimilarList(data.similar || [], name);
+    })
+    .catch(e => {
+      hide('similarLoader');
+      document.getElementById('similarError').textContent = '⚠ ' + e.message;
+      show('similarError');
+    });
+}
+
+function closeSimilarModal() {
+  document.getElementById('similarModal').classList.remove('open');
+}
+
+// ── Model info modal ───────────────────────────────────────────────────────────
+function openModelInfoModal() {
+  document.getElementById('modelInfoModal').classList.add('open');
+  renderModelInfo(_modelInfoData);
+}
+function closeModelInfoModal() {
+  document.getElementById('modelInfoModal').classList.remove('open');
+}
+
+function renderModelInfo(d) {
+  const el = document.getElementById('modelInfoBody');
+  if (!el) return;
+  if (!d) { el.innerHTML = '<div style="color:var(--muted)">Data not yet loaded.</div>'; return; }
+
+  const td = d.training_data;
+  const m  = d.metrics;
+
+  // ML model section
+  let mlHtml = '';
+  const mcl = d.metrics_cl;
+  if (d.ml_available && m) {
+    const r2  = m.cv_r2   != null ? parseFloat(m.cv_r2).toFixed(3)  : '—';
+    const mae = m.cv_mae  != null ? parseFloat(m.cv_mae).toFixed(3) : '—';
+    const r2cl  = mcl && mcl.cv_r2  != null ? parseFloat(mcl.cv_r2).toFixed(3)  : '—';
+    const maecl = mcl && mcl.cv_mae != null ? parseFloat(mcl.cv_mae).toFixed(3) : '—';
+    mlHtml = `
+      <div class="mi-section">
+        <div class="mi-section-label">ML Adaptation Model</div>
+        <div class="mi-stat-row"><span>Combined model (all transfers)</span>
+          <span class="mi-r2-badge">CV R²=${r2} · MAE=${mae}</span></div>
+        <div class="mi-stat-row"><span>Cross-league model (foreign→EPL only)</span>
+          <span class="mi-r2-badge">CV R²=${r2cl} · MAE=${maecl}</span></div>
+        <div style="font-size:11px;color:var(--muted);margin-top:6px">
+          Cross-league model used for all non-EPL recommendations. R² reflects how well pre-transfer stats predict EPL adaptation — genuinely hard to predict for individuals.
+        </div>
+      </div>`;
+  } else {
+    mlHtml = `<div class="mi-section"><div style="color:var(--muted);font-size:13px">ML model not trained yet — run <code>python3 ml/train.py</code></div></div>`;
+  }
+
+  // Training data section
+  let dataHtml = '';
+  if (td) {
+    const maxLeague = Math.max(...Object.values(td.by_league));
+    const leagueBars = Object.entries(td.by_league).map(([lg, n]) => `
+      <div class="mi-bar-row">
+        <div class="mi-bar-label">${lg.replace('_',' ')}</div>
+        <div class="mi-bar-wrap"><div class="mi-bar-fill" style="width:${Math.round(n/maxLeague*100)}%"></div></div>
+        <div class="mi-bar-val">${n}</div>
+      </div>`).join('');
+
+    const maxPos = Math.max(...Object.values(td.by_position));
+    const posBars = Object.entries(td.by_position).map(([p, n]) => `
+      <div class="mi-bar-row">
+        <div class="mi-bar-label">${ {GK:'Goalkeepers',D:'Defenders',M:'Midfielders & DMs',F:'Strikers & Wingers'}[p] || p}</div>
+        <div class="mi-bar-wrap"><div class="mi-bar-fill" style="width:${Math.round(n/maxPos*100)}%"></div></div>
+        <div class="mi-bar-val">${n}</div>
+      </div>`).join('');
+
+    dataHtml = `
+      <div class="mi-section">
+        <div class="mi-section-label">Training dataset</div>
+        <div class="mi-stat-row"><span>Total transfer instances</span><span class="mi-stat-val">${td.total.toLocaleString()}</span></div>
+        <div class="mi-stat-row"><span>Cross-league (foreign→EPL)</span><span class="mi-stat-val">${td.cross_league}</span></div>
+        <div class="mi-stat-row"><span>EPL domestic transfers</span><span class="mi-stat-val">${td.domestic_epl.toLocaleString()}</span></div>
+        <div class="mi-stat-row"><span>Season range</span><span class="mi-stat-val">${td.season_range[0]}–${td.season_range[1]}</span></div>
+      </div>
+      <div class="mi-section">
+        <div class="mi-section-label">Cross-league instances by source</div>
+        ${leagueBars}
+      </div>
+      <div class="mi-section">
+        <div class="mi-section-label">Cross-league instances by position</div>
+        ${posBars}
+        <div style="font-size:11px;color:var(--muted);margin-top:6px">
+          Defenders and Goalkeepers are underrepresented — model accuracy is lower for these positions. FBref data sweep will add Championship/Eredivisie/Primeira Liga instances.
+        </div>
+      </div>`;
+  }
+
+  // Calibrated weights section
+  let calHtml = '';
+  if (d.calibrated_weights) {
+    const rows = Object.entries(d.calibrated_weights).map(([pos, w]) => {
+      const rho = w.cv_spearman != null ? w.cv_spearman.toFixed(3) : '—';
+      const sig = parseFloat(rho) >= 0.30 ? '🟢' : parseFloat(rho) >= 0.15 ? '🟡' : '🔴';
+      return `<div class="mi-stat-row">
+        <span>${ {GK:'GK',D:'Defenders',M:'Midfielders',F:'Forwards'}[pos]||pos}</span>
+        <span style="font-size:12px">chain ${Math.round(w.chain_w*100)}% · avail ${Math.round(w.avail_w*100)}% · output ${Math.round(w.xg_xa_w*100)}%
+          &nbsp;·&nbsp; ${sig} ρ=${rho} (n=${w.n})</span>
+      </div>`;
+    }).join('');
+    calHtml = `
+      <div class="mi-section">
+        <div class="mi-section-label">Calibrated scoring weights (from real transfer outcomes)</div>
+        ${rows}
+        <div style="font-size:11px;color:var(--muted);margin-top:6px">
+          GK uses style heuristics only — calibration skipped (near-zero xG/xA variance). Weights blended 70% data-driven + 30% style heuristic where CV ρ is strong.
+        </div>
+      </div>`;
+  }
+
+  el.innerHTML = mlHtml + dataHtml + calHtml;
+}
+
+function renderSimilarList(players, targetName) {
+  const el = document.getElementById('similarList');
+  if (!players.length) {
+    el.innerHTML = '<div style="color:var(--muted);font-size:13px">No similar players found within budget.</div>';
+    return;
+  }
+
+  const LEAGUE_CLS = { 'EPL':'EPL','La_liga':'La_liga','Bundesliga':'Bundesliga','Serie_A':'Serie_A','Ligue_1':'Ligue_1' };
+  el.innerHTML = players.map(p => {
+    const val  = p.tm_value_m != null ? `£${p.tm_value_m}m` : '—';
+    const lc   = LEAGUE_CLS[p.league_code] || 'EPL';
+    const simColor = p.similarity >= 85 ? 'var(--accent)' : p.similarity >= 65 ? 'var(--accent2)' : 'var(--muted)';
+    return `
+      <div class="similar-row">
+        <div class="sim-pct" style="border-color:${simColor};color:${simColor}">${p.similarity}%</div>
+        <div class="sim-bar-wrap">
+          <div class="sim-name">${p.name}${p.age ? ` <span style="font-size:11px;color:var(--muted)">· ${p.age}</span>` : ''}
+            <span class="league-badge lg-${lc}" style="margin-left:6px">${p.league}</span>
+          </div>
+          <div class="sim-team">${p.team}</div>
+          <div class="sim-stats">
+            <div class="sim-stat"><span class="sv">${p.xg_per90}</span> <span class="sl">xG/90</span></div>
+            <div class="sim-stat"><span class="sv">${p.xa_per90}</span> <span class="sl">xA/90</span></div>
+            <div class="sim-stat"><span class="sv">${p.chain_per90}</span> <span class="sl">Chain/90</span></div>
+            <div class="sim-stat"><span class="sv">${(p.availability*100).toFixed(0)}%</span> <span class="sl">Avail</span></div>
+          </div>
+        </div>
+        <div class="sim-val">${val}</div>
+      </div>`;
+  }).join('');
+}
+
+function renderStyleNote(style, weightsUsed) {
+  const el = document.getElementById('recStyleNote');
+  if (!el || !style) return;
+  const w = weightsUsed || style;
+  if (!w || w.chain_w == null) return;
+  const pos = selectedPosition || (analysisData && analysisData.priority_position) || '';
+  const posLabel = {GK:'Goalkeepers',D:'Defenders',M:'Midfielders & DMs',F:'Strikers & Wingers'}[pos] || pos;
+
+  // Build calibration panel if we have data for this position
+  const cal = _calibratedWeights && _calibratedWeights[pos];
+  let calHtml = '';
+  if (cal) {
+    const rho = cal.cv_spearman != null ? cal.cv_spearman.toFixed(3) : '—';
+    const n   = cal.n || '?';
+    const br  = cal.blend_ratio != null ? Math.round(cal.blend_ratio * 100) : 0;
+    const ci  = cal.ci_lo && cal.ci_hi ? cal.ci_lo : null;
+
+    const wRow = (label, key, idx) => {
+      const pct = Math.round((cal[key] || 0) * 100);
+      const ciLo = ci ? Math.round((ci[idx] || 0) * 100) : null;
+      const ciHi = ci ? Math.round((cal.ci_hi[idx] || 0) * 100) : null;
+      const ciStr = ciLo != null ? `[${ciLo}–${ciHi}%]` : '';
+      return `
+        <div class="cal-weight-row">
+          <div class="cal-weight-label">${label}</div>
+          <div class="cal-weight-bar-wrap"><div class="cal-weight-bar" style="width:${pct}%"></div></div>
+          <div class="cal-weight-pct">${pct}%</div>
+          <div class="cal-weight-ci">${ciStr}</div>
+        </div>`;
+    };
+
+    // Signal quality label
+    const rhoNum = parseFloat(rho);
+    const sigLabel = rhoNum >= 0.30 ? '🟢 Strong signal' : rhoNum >= 0.15 ? '🟡 Moderate signal' : '🔴 Weak signal';
+
+    calHtml = `
+    <div class="cal-row">
+      <span class="cal-badge">📊 ML-calibrated</span>
+      <span>CV Spearman ρ=${rho} · n=${n} transfers · ${br}% data, ${100-br}% heuristic</span>
+      <span class="cal-detail-toggle" onclick="const p=this.closest('.cal-row').nextElementSibling;p.classList.toggle('open');this.textContent=p.classList.contains('open')?'hide weights ▾':'show weights ▸'">
+        show weights ▸
+      </span>
+    </div>
+    <div class="cal-detail-panel">
+      <div style="font-size:10px;color:var(--muted);margin-bottom:8px;text-transform:uppercase;letter-spacing:.8px">
+        Calibrated weights for ${posLabel} — from ${n} cross-league transfers &nbsp;·&nbsp; ${sigLabel}
+      </div>
+      ${wRow('Chain build-up', 'chain_w', 0)}
+      ${wRow('Availability', 'avail_w', 1)}
+      ${wRow('Direct output', 'xg_xa_w', 2)}
+      <div style="margin-top:8px;font-size:10px;color:var(--muted)">
+        95% bootstrap CIs shown. Final weights blend ${br}% calibrated + ${100-br}% style heuristic.
+        GK position uses heuristic only (insufficient signal from data).
+      </div>
+    </div>`;
+  }
+
+  el.innerHTML = `
+    <div class="style-weights-note">
+      ${style.icon} <strong>${style.archetype}</strong> style ·
+      ${posLabel} weights: chain build-up ${Math.round(w.chain_w*100)}%,
+      availability ${Math.round(w.avail_w*100)}%,
+      direct output ${Math.round(w.xg_xa_w*100)}%.
+      Rankings and Style Fit % reflect this position-specific weighting.
+    </div>
+    ${calHtml}`;
+}
+
+// ── Viz charts ────────────────────────────────────────────────────────────────
+function renderVizCharts(players) {
+  if (scatterInstance)   { scatterInstance.destroy();   scatterInstance   = null; }
+  if (leagueDistInstance){ leagueDistInstance.destroy(); leagueDistInstance = null; }
+
+  const scatterData = players
+    .filter(p => p.tm_value_m != null)
+    .map(p => ({ x: p.tm_value_m, y: parseFloat((p.quality_score * 100).toFixed(1)), name: p.name }));
+
+  const scatterCtx = document.getElementById('scatterChart').getContext('2d');
+  scatterInstance = new Chart(scatterCtx, {
+    type: 'scatter',
+    data: { datasets: [{ data: scatterData, backgroundColor: 'rgba(74,222,128,.65)', pointRadius: 6, pointHoverRadius: 9 }] },
+    options: {
+      plugins: {
+        legend: { display: false },
+        tooltip: { callbacks: { label: ctx => `${ctx.raw.name}  £${ctx.raw.x}m · Q${ctx.raw.y}` } }
+      },
+      scales: {
+        x: { title: { display: true, text: 'TM Value (£m)', color: '#6b7280' }, ticks: { color: '#9ca3af' }, grid: { color: '#2d3148' } },
+        y: { title: { display: true, text: 'Quality (0–100)', color: '#6b7280' }, ticks: { color: '#9ca3af' }, grid: { color: '#2d3148' } },
+      }
+    }
+  });
+
+  const LEAGUE_COLORS = { 'Premier League':'#60a5fa','La Liga':'#fbbf24','Bundesliga':'#f87171','Serie A':'#a78bfa','Ligue 1':'#4ade80' };
+  const counts = {};
+  players.forEach(p => { counts[p.league] = (counts[p.league] || 0) + 1; });
+  const lgLabels = Object.keys(counts);
+  const lgCtx = document.getElementById('leagueDistChart').getContext('2d');
+  leagueDistInstance = new Chart(lgCtx, {
+    type: 'bar',
+    data: { labels: lgLabels, datasets: [{ data: lgLabels.map(l => counts[l]), backgroundColor: lgLabels.map(l => LEAGUE_COLORS[l] || '#6b7280'), borderRadius: 5 }] },
+    options: {
+      indexAxis: 'y',
+      plugins: { legend: { display: false } },
+      scales: {
+        x: { ticks: { color: '#9ca3af', stepSize: 1 }, grid: { color: '#2d3148' } },
+        y: { ticks: { color: '#e5e7eb' }, grid: { display: false } },
+      }
+    }
+  });
+}
+
+// ── Comparison ────────────────────────────────────────────────────────────────
+function toggleExclude(name) {
+  if (excludedPlayers.has(name)) {
+    excludedPlayers.delete(name);
+  } else {
+    excludedPlayers.add(name);
+  }
+  // Update this card's button + dim state without full re-render
+  document.querySelectorAll('.cant-sign-btn').forEach(btn => {
+    if (btn.dataset.name === name) {
+      const excluded = excludedPlayers.has(name);
+      btn.textContent = excluded ? '✓ Restore' : "Can't sign";
+      btn.classList.toggle('cant-sign-active', excluded);
+      const card = btn.closest('.player-card');
+      if (card) card.classList.toggle('excluded-player', excluded);
+    }
+  });
+  updateExcludeBadge();
+}
+
+function updateExcludeBadge() {
+  const btn = document.getElementById('plannerBtn');
+  if (!btn) return;
+  const n = excludedPlayers.size;
+  const badge = document.getElementById('excludeBadge');
+  if (n > 0) {
+    if (badge) {
+      badge.textContent = `${n} excluded`;
+    } else {
+      const b = document.createElement('span');
+      b.id = 'excludeBadge';
+      b.style.cssText = 'font-size:11px;background:rgba(248,113,113,.2);color:#f87171;border-radius:4px;padding:2px 6px;margin-left:8px';
+      b.textContent = `${n} excluded`;
+      btn.insertAdjacentElement('afterend', b);
+    }
+  } else if (badge) {
+    badge.remove();
+  }
+}
+
+function toggleCompare(cb) {
+  const name   = cb.dataset.name;
+  const player = allRecommendations.find(p => p.name === name);
+  if (!player) return;
+  if (cb.checked) {
+    if (comparedPlayers.length >= 3) { cb.checked = false; return; }
+    comparedPlayers.push(player);
+  } else {
+    comparedPlayers = comparedPlayers.filter(p => p.name !== name);
+  }
+  updateCompBar();
+}
+
+function removeFromCompare(name) {
+  comparedPlayers = comparedPlayers.filter(p => p.name !== name);
+  // uncheck the card checkbox
+  document.querySelectorAll('.comp-checkbox').forEach(cb => {
+    if (cb.dataset.name === name) cb.checked = false;
+  });
+  updateCompBar();
+}
+
+function clearComparison() {
+  comparedPlayers = [];
+  document.querySelectorAll('.comp-checkbox').forEach(cb => cb.checked = false);
+  updateCompBar();
+}
+
+function updateCompBar() {
+  const bar   = document.getElementById('compBar');
+  const chips = document.getElementById('compChips');
+  chips.innerHTML = comparedPlayers.map(p =>
+    `<div class="comp-chip">${p.name}
+       <button onclick="removeFromCompare('${p.name.replace(/'/g,"\\'")}')">×</button>
+     </div>`
+  ).join('');
+  const btn = document.getElementById('openCompBtn');
+  if (comparedPlayers.length >= 2) {
+    bar.classList.add('visible');
+    btn.disabled = false;
+  } else if (comparedPlayers.length === 1) {
+    bar.classList.add('visible');
+    btn.disabled = true;
+  } else {
+    bar.classList.remove('visible');
+  }
+}
+
+function openCompModal() {
+  if (comparedPlayers.length < 2) return;
+
+  const keys   = ['xg_per90','xa_per90','chain_per90','shots_per90','key_passes_per90','availability'];
+  const labels = ['xG/90',   'xA/90',   'Chain/90',   'Shots/90',   'KP/90',           'Availability'];
+  const COLORS  = ['rgba(74,222,128,.8)','rgba(96,165,250,.8)','rgba(251,191,36,.8)','rgba(248,113,113,.8)'];
+  const PREV_COLORS = ['rgba(74,222,128,.4)','rgba(96,165,250,.4)','rgba(251,191,36,.4)','rgba(248,113,113,.4)'];
+
+  // Combine current + prev season values for normalisation
+  const allVals = comparedPlayers.flatMap(p => [
+    ...keys.map(k => p[k] || 0),
+    p.prev_xg_per90 || 0, p.prev_xa_per90 || 0, p.prev_chain_per90 || 0,
+  ]);
+  const maxVals = keys.map((k, j) => {
+    const currMax = Math.max(...comparedPlayers.map(p => p[k] || 0));
+    // For the 3 prev-season-trackable dims (xg, xa, chain) also consider prev values
+    const prevKeys = ['prev_xg_per90', 'prev_xa_per90', 'prev_chain_per90'];
+    const prevMax  = j < 3 ? Math.max(...comparedPlayers.map(p => p[prevKeys[j]] || 0)) : 0;
+    return Math.max(currMax, prevMax) || 1;
+  });
+
+  const datasets = [];
+  comparedPlayers.forEach((p, i) => {
+    // Current season (solid)
+    datasets.push({
+      label: p.name,
+      data:  keys.map((k, j) => parseFloat(((p[k] || 0) / maxVals[j] * 100).toFixed(1))),
+      backgroundColor: COLORS[i].replace('.8',',.10'),
+      borderColor:     COLORS[i],
+      borderWidth: 2.5,
+      pointBackgroundColor: COLORS[i],
+      pointRadius: 3,
+    });
+    // Previous season (dashed) — only if we have prev data
+    const hasPrev = p.prev_xg_per90 != null;
+    if (hasPrev) {
+      const prevVals = [
+        p.prev_xg_per90 || 0, p.prev_xa_per90 || 0, p.prev_chain_per90 || 0,
+        0, 0, 0,  // shots/kp/availability not tracked in prev season
+      ];
+      datasets.push({
+        label: `${p.name} (prev season)`,
+        data:  prevVals.map((v, j) => parseFloat((v / maxVals[j] * 100).toFixed(1))),
+        backgroundColor: 'transparent',
+        borderColor:     PREV_COLORS[i],
+        borderWidth: 1.5,
+        borderDash: [5, 4],
+        pointBackgroundColor: PREV_COLORS[i],
+        pointRadius: 2,
+        pointStyle: 'circle',
+      });
+    }
+  });
+
+  if (comparisonRadar) comparisonRadar.destroy();
+  const ctx = document.getElementById('compRadarChart').getContext('2d');
+  comparisonRadar = new Chart(ctx, {
+    type: 'radar',
+    data: { labels, datasets },
+    options: {
+      scales: { r: { min: 0, max: 100, ticks: { color: '#6b7280', stepSize: 25, backdropColor:'transparent' }, grid: { color: '#2d3148' }, pointLabels: { color: '#e5e7eb', font: { size: 11 } } } },
+      plugins: { legend: { labels: { color: '#e5e7eb', font: { size: 11 }, filter: item => !item.text.includes('prev season') || comparedPlayers.some(p=>p.prev_xg_per90!=null) } } }
+    }
+  });
+
+  // Stat table — current season + prev season columns
+  const tableKeys = ['games','goals','assists','xg_per90','npxg_per90','xa_per90','chain_per90','shots_per90','key_passes_per90','availability','tm_value_m','quality_score'];
+  const tableLabels = ['Games','Goals','Assists','xG/90','npxG/90','xA/90','Chain/90','Shots/90','KP/90','Avail%','TM Value','Quality'];
+  const statRows = tableKeys.map((k, j) => {
+    const vals   = comparedPlayers.map(p => p[k] || 0);
+    const maxVal = Math.max(...vals);
+    const cells  = comparedPlayers.map((p) => {
+      let v;
+      if (k === 'availability') v = `${((p[k]||0)*100).toFixed(0)}%`;
+      else if (k === 'tm_value_m') v = p[k] != null ? `£${p[k]}m` : '–';
+      else if (k === 'quality_score') v = ((p[k]||0)*100).toFixed(0);
+      else v = p[k] != null ? p[k] : '–';
+      const cls = (p[k] || 0) === maxVal && maxVal > 0 ? 'winner' : '';
+      // Add prev season for xg/xa/chain
+      let prevHtml = '';
+      const prevMap = {xg_per90:'prev_xg_per90', xa_per90:'prev_xa_per90', chain_per90:'prev_chain_per90'};
+      if (prevMap[k] && p[prevMap[k]] != null) {
+        const diff = ((p[k]||0) - p[prevMap[k]]);
+        const sign = diff >= 0 ? '+' : '';
+        prevHtml = `<div style="font-size:10px;color:var(--muted)">${p[prevMap[k]]} prev <span style="color:${diff>=0?'#4ade80':'#f87171'}">${sign}${diff.toFixed(2)}</span></div>`;
+      }
+      return `<td class="${cls}">${v}${prevHtml}</td>`;
+    }).join('');
+    return `<tr><td style="color:var(--muted)">${tableLabels[j]}</td>${cells}</tr>`;
+  }).join('');
+
+  const headers = comparedPlayers.map(p => {
+    const trajHtml = p.trajectory ? trajectoryBadgeHtml(p) : '';
+    return `<th>${p.name}${trajHtml}<div style="font-weight:400;font-size:11px;color:var(--muted)">${p.team}</div></th>`;
+  }).join('');
+  document.getElementById('compTableWrap').innerHTML = `
+    <table class="comp-table">
+      <thead><tr><th>Stat</th>${headers}</tr></thead>
+      <tbody>${statRows}</tbody>
+    </table>`;
+
+  document.getElementById('compModal').classList.add('open');
+}
+
+function closeCompModal() {
+  document.getElementById('compModal').classList.remove('open');
+}
+
+// ── Save shortlist + Copy report ──────────────────────────────────────────────
+async function saveShortlist() {
+  if (!analysisData || !allRecommendations.length) return;
+  const usePos = selectedPosition || analysisData.priority_position;
+  const budget = document.getElementById('budgetSlider').value;
+  const picks  = allRecommendations.slice(0, 5).map(p => ({
+    name:          p.name,
+    source_team:   p.team,
+    source_league: p.league_code,
+    quality_score: p.quality_score,
+    tm_value_m:    p.tm_value_m,
+  }));
+  const btn = document.getElementById('saveShortlistBtn');
+  btn.disabled = true;
+  btn.textContent = 'Saving…';
+  try {
+    const res  = await fetch('/api/save_shortlist', {
+      method: 'POST',
+      headers: {'Content-Type':'application/json'},
+      body: JSON.stringify({ team: analysisData.team, position: usePos, budget, picks }),
+    });
+    const data = await res.json();
+    if (data.error) throw new Error(data.error);
+    btn.textContent = 'Saved ✓';
+    loadHistory();
+    setTimeout(() => { btn.textContent = 'Save shortlist'; btn.disabled = false; }, 3000);
+  } catch(e) {
+    btn.textContent = 'Save shortlist';
+    btn.disabled = false;
+  }
+}
+
+function copyReport() {
+  if (!analysisData || !allRecommendations.length) return;
+  const usePos   = selectedPosition || analysisData.priority_position;
+  const posLabel = {GK:'Goalkeeper',D:'Defenders',M:'Midfielders',F:'Forwards'}[usePos] || usePos;
+  const budget   = document.getElementById('budgetSlider').value;
+  const top5     = allRecommendations.slice(0, 5);
+  const lines = [
+    `TransferScout Report — ${new Date().toLocaleDateString()}`,
+    `Team: ${analysisData.team}   Position: ${posLabel}   Budget: £${budget}m`,
+    '',
+    'Top 5 Transfer Targets',
+    '──────────────────────',
+    ...top5.map((p, i) => {
+      const val = p.tm_value_m != null ? `£${p.tm_value_m}m` : 'N/A';
+      return `${i+1}. ${p.name} (${p.age||'?'}) — ${p.team}, ${p.league}\n` +
+             `   xG/90: ${p.xg_per90}  xA/90: ${p.xa_per90}  Chain/90: ${p.chain_per90}  Avail: ${(p.availability*100).toFixed(0)}%\n` +
+             `   Quality: ${(p.quality_score*100).toFixed(0)}  TM Value: ${val}`;
+    }),
+    '', 'Generated by TransferScout',
+  ];
+  const text = lines.join('\n');
+  const btn  = document.getElementById('copyReportBtn');
+  (navigator.clipboard ? navigator.clipboard.writeText(text) : Promise.reject())
+    .catch(() => {
+      const ta = document.createElement('textarea');
+      ta.value = text; ta.style.cssText = 'position:fixed;opacity:0';
+      document.body.appendChild(ta); ta.focus(); ta.select();
+      document.execCommand('copy'); document.body.removeChild(ta);
+    })
+    .finally(() => {
+      btn.textContent = '✓ Copied!';
+      setTimeout(() => { btn.textContent = '📋 Copy Report'; }, 2000);
+    });
+}
+
+// ── Hidden Gems ───────────────────────────────────────────────────────────────
+async function loadGems() {
+  const position = document.getElementById('gemsPosition').value;
+  const budget   = document.getElementById('gemsBudget').value;
+  const league   = document.getElementById('gemsLeague').value;
+  const sort     = document.getElementById('gemsSort').value;
+  const maxAge   = document.getElementById('gemsMaxAge').value;
+
+  show('gemsLoader'); hide('gemsError');
+  document.getElementById('gemsList').innerHTML = '';
+
+  try {
+    const params = new URLSearchParams({ position, budget, league, sort });
+    if (maxAge) params.set('max_age', maxAge);
+    const res  = await fetch(`/api/gems?${params}`);
+    const data = await res.json();
+    hide('gemsLoader');
+
+    if (!data.gems || !data.gems.length) {
+      document.getElementById('gemsError').textContent = 'No players found in this range.';
+      show('gemsError'); return;
+    }
+
+    const medalMap = { 0:'🥇', 1:'🥈', 2:'🥉' };
+    let html = `<div style="font-size:12px;color:var(--muted);margin-bottom:12px">
+      ${data.gems.length} players shown · ${data.total_pool} in pool · sorted by ${sort === 'value' ? 'best value for money' : 'highest quality'}
+    </div>`;
+
+    data.gems.forEach((p, i) => {
+      const lgCode   = p.league_code || 'EPL';
+      const valHtml  = p.tm_value_m != null
+        ? `<span class="badge badge-ok tm-value">TM £${p.tm_value_m}m</span>`
+        : `<span class="tm-na">Value N/A</span>`;
+      const vfm = p.value_for_money != null
+        ? `<div class="pstat"><div class="sv">${p.value_for_money}</div><div class="sl">Val/Fit</div></div>` : '';
+      const qualPct = Math.min(100, Math.round((p.quality_score||0) * 100));
+      const avgMins = p.games > 0 ? Math.round(p.minutes / p.games) : 0;
+
+      const initials = p.name.split(' ').map(w=>w[0]).join('').slice(0,2).toUpperCase();
+      const gemPhoto = p.photo_url
+        ? `<img src="${p.photo_url}" style="width:42px;height:42px;border-radius:50%;object-fit:cover;flex-shrink:0;border:2px solid var(--border)" onerror="this.style.display='none';this.nextSibling.style.display='flex'">`
+        : '';
+      const gemInitials = `<div style="${p.photo_url?'display:none;':''}width:42px;height:42px;border-radius:50%;background:var(--card2);border:2px solid var(--border);display:flex;align-items:center;justify-content:center;font-size:13px;font-weight:700;color:var(--muted);flex-shrink:0">${initials}</div>`;
+
+      html += `
+        <div class="player-card">
+          <div class="rank ${i < 3 ? ['gold','silver','bronze'][i] : ''}">${medalMap[i] || i+1}</div>
+          ${gemPhoto}${gemInitials}
+          <div class="player-info">
+            <div class="pname">
+              ${p.name}${ageBadgeHtml(p.age)}
+              <span class="league-badge lg-${lgCode}">${p.league}</span>
+            </div>
+            <div class="pteam">${p.team} · ${p.tm_position || p.sub_position || p.position}</div>
+            <div style="margin-top:6px">${valHtml}${trajectoryBadgeHtml(p)}${xgEffBadgeHtml(p)}${boxThreatBadgeHtml(p)}</div>
+          </div>
+          <div class="player-stats">
+            <div class="pstat"><div class="sv">${p.games}</div><div class="sl">Games</div></div>
+            <div class="pstat"><div class="sv">${p.goals}</div><div class="sl">Goals</div></div>
+            <div class="pstat"><div class="sv">${p.assists}</div><div class="sl">Assists</div></div>
+            ${p.npxg_per90 ? `<div class="pstat" title="Non-penalty xG/90"><div class="sv">${p.npxg_per90}</div><div class="sl">npxG/90</div></div>`
+                           : `<div class="pstat"><div class="sv">${p.xg_per90}</div><div class="sl">xG/90</div></div>`}
+            <div class="pstat"><div class="sv">${p.xa_per90}</div><div class="sl">xA/90</div></div>
+            <div class="pstat"><div class="sv">${p.chain_per90}</div><div class="sl">Chain/90</div></div>
+            ${p.shots_per90 ? `<div class="pstat"><div class="sv">${p.shots_per90}</div><div class="sl">Shots/90</div></div>` : ''}
+            <div class="pstat"><div class="sv">${(p.availability*100).toFixed(0)}%</div><div class="sl">Available</div></div>
+            ${avgMins > 0 ? `<div class="pstat" title="Average minutes per appearance"><div class="sv">${avgMins}'</div><div class="sl">Avg mins</div></div>` : ''}
+            ${vfm}
+          </div>
+          <div class="fit-score">${qualPct}<br><span class="fsl">QUALITY</span></div>
+        </div>`;
+    });
+
+    document.getElementById('gemsList').innerHTML = html;
+  } catch(e) {
+    hide('gemsLoader');
+    document.getElementById('gemsError').textContent = 'Error loading gems: ' + e.message;
+    show('gemsError');
+  }
+}
+
+// ── History ───────────────────────────────────────────────────────────────────
+async function loadHistory() {
+  show('historyLoader');
+  try {
+    const res  = await fetch('/api/shortlist_history');
+    const data = await res.json();
+    renderHistory(data.history || []);
+  } catch(e) {
+    document.getElementById('historyList').innerHTML = '<div class="history-empty">Could not load history.</div>';
+  } finally {
+    hide('historyLoader');
+  }
+}
+
+function renderHistory(history) {
+  const el = document.getElementById('historyList');
+  if (!history.length) {
+    el.innerHTML = '<div class="history-empty">No saved shortlists yet. Run a recommendation search and click "Save shortlist".</div>';
+    return;
+  }
+  const posLabel = {GK:'GK',D:'DEF',M:'MID',F:'FWD'};
+  el.innerHTML = history.map(entry => {
+    const picks = (entry.picks || []).map(p => {
+      const check = p.now_in_epl
+        ? `<span class="epl-check" title="Now in Premier League">✓ EPL</span>`
+        : '';
+      const val = p.tm_value_m != null ? ` · £${p.tm_value_m}m` : '';
+      return `<div class="history-pick">${p.name}${val}${check}</div>`;
+    }).join('');
+    const accuracy = entry.picks.length
+      ? `${entry.picks.filter(p => p.now_in_epl).length}/${entry.picks.length} in EPL`
+      : '';
+    return `
+      <div class="history-entry">
+        <div class="history-entry-header">
+          <strong>${entry.team}</strong>
+          <span class="badge badge-blue">${posLabel[entry.position] || entry.position}</span>
+          <span style="color:var(--accent)">£${entry.budget}m</span>
+          ${accuracy ? `<span style="color:var(--muted);font-size:11px">${accuracy}</span>` : ''}
+          <span class="hdate">${entry.date}</span>
+        </div>
+        <div class="history-picks">${picks}</div>
+      </div>`;
+  }).join('');
+}
+
+// ── Team theme ─────────────────────────────────────────────────────────────────
+function applyTeamTheme(teamName) {
+  const theme = TEAM_COLOURS[teamName];
+  const crest = document.getElementById('teamCrest');
+  const banner = document.getElementById('themeBanner');
+  const header = document.getElementById('mainHeader');
+  if (theme) {
+    const col = theme.primary;
+    banner.style.background = `linear-gradient(90deg, ${col}, ${col}88, transparent)`;
+    header.style.background = `linear-gradient(135deg, var(--bg) 0%, ${col}18 100%)`;
+    if (crest) {
+      crest.src = `https://resources.premierleague.com/premierleague/badges/100/t${theme.badge}.png`;
+      crest.style.display = 'block';
+      crest.onerror = () => { crest.style.display = 'none'; };
+    }
+  } else {
+    banner.style.background = 'var(--border)';
+    header.style.background = '';
+    if (crest) crest.style.display = 'none';
+  }
+}
+
+// ── Pitch visualiser ───────────────────────────────────────────────────────────
+function renderPitchViz(posScores) {
+  const el = document.getElementById('pitchViz');
+  const legendEl = document.getElementById('pitchLegend');
+  if (!el) return;
+
+  function wsColor(ws) {
+    if (!ws && ws !== 0) return '#6b7280';
+    if (ws < 0.20) return '#4ade80';
+    if (ws < 0.32) return '#facc15';
+    return '#f87171';
+  }
+  function wsLabel(ws) {
+    if (!ws && ws !== 0) return 'No data';
+    if (ws < 0.20) return 'Strong';
+    if (ws < 0.32) return 'Average';
+    return 'Weak';
+  }
+
+  const gk = posScores.GK || {};
+  const d  = posScores.D  || {};
+  const m  = posScores.M  || {};
+  const f  = posScores.F  || {};
+
+  const gkC = wsColor(gk.weakness_score);
+  const dC  = wsColor(d.weakness_score);
+  const mC  = wsColor(m.weakness_score);
+  const fC  = wsColor(f.weakness_score);
+
+  // SVG viewBox: 0 0 100 160 — bottom is where our team plays (GK at bottom)
+  const pitchSvg = `<svg viewBox="0 0 100 160" xmlns="http://www.w3.org/2000/svg" style="width:100%;display:block">
+    <!-- Pitch base -->
+    <rect width="100" height="160" fill="#1a4a1a" rx="6"/>
+    <!-- Stripes -->
+    <rect x="0" y="0"   width="100" height="20" fill="rgba(255,255,255,0.03)"/>
+    <rect x="0" y="40"  width="100" height="20" fill="rgba(255,255,255,0.03)"/>
+    <rect x="0" y="80"  width="100" height="20" fill="rgba(255,255,255,0.03)"/>
+    <rect x="0" y="120" width="100" height="20" fill="rgba(255,255,255,0.03)"/>
+    <!-- Touchlines -->
+    <rect x="5" y="5" width="90" height="150" fill="none" stroke="rgba(255,255,255,0.5)" stroke-width="1.5"/>
+    <!-- Halfway line -->
+    <line x1="5" y1="80" x2="95" y2="80" stroke="rgba(255,255,255,0.5)" stroke-width="1"/>
+    <!-- Centre circle -->
+    <circle cx="50" cy="80" r="14" fill="none" stroke="rgba(255,255,255,0.4)" stroke-width="1"/>
+    <circle cx="50" cy="80" r="1.5" fill="rgba(255,255,255,0.6)"/>
+    <!-- Top penalty box (opponent) -->
+    <rect x="25" y="5" width="50" height="25" fill="none" stroke="rgba(255,255,255,0.4)" stroke-width="1"/>
+    <rect x="35" y="5" width="30" height="11" fill="none" stroke="rgba(255,255,255,0.3)" stroke-width="0.8"/>
+    <!-- Bottom penalty box (our team) -->
+    <rect x="25" y="130" width="50" height="25" fill="none" stroke="rgba(255,255,255,0.4)" stroke-width="1"/>
+    <rect x="35" y="149" width="30" height="11" fill="none" stroke="rgba(255,255,255,0.3)" stroke-width="0.8"/>
+    <!-- Goals -->
+    <rect x="38" y="3" width="24" height="4" fill="rgba(255,255,255,0.12)" stroke="rgba(255,255,255,0.4)" stroke-width="0.8"/>
+    <rect x="38" y="153" width="24" height="4" fill="rgba(255,255,255,0.12)" stroke="rgba(255,255,255,0.4)" stroke-width="0.8"/>
+    <!-- Penalty spots -->
+    <circle cx="50" cy="18" r="1" fill="rgba(255,255,255,0.4)"/>
+    <circle cx="50" cy="142" r="1" fill="rgba(255,255,255,0.4)"/>
+
+    <!-- Forwards: LW · ST · RW (4-3-3) -->
+    <circle cx="20" cy="28" r="7" fill="${fC}" opacity="0.9"/>
+    <text x="20" y="32" text-anchor="middle" font-size="6" font-weight="800" fill="white">LW</text>
+    <circle cx="50" cy="22" r="7" fill="${fC}" opacity="0.9"/>
+    <text x="50" y="26" text-anchor="middle" font-size="6" font-weight="800" fill="white">ST</text>
+    <circle cx="80" cy="28" r="7" fill="${fC}" opacity="0.9"/>
+    <text x="80" y="32" text-anchor="middle" font-size="6" font-weight="800" fill="white">RW</text>
+
+    <!-- Midfielders: 3 -->
+    <circle cx="20" cy="65" r="7" fill="${mC}" opacity="0.9"/>
+    <text x="20" y="69" text-anchor="middle" font-size="6" font-weight="800" fill="white">CM</text>
+    <circle cx="50" cy="60" r="7" fill="${mC}" opacity="0.9"/>
+    <text x="50" y="64" text-anchor="middle" font-size="6" font-weight="800" fill="white">CM</text>
+    <circle cx="80" cy="65" r="7" fill="${mC}" opacity="0.9"/>
+    <text x="80" y="69" text-anchor="middle" font-size="6" font-weight="800" fill="white">CM</text>
+
+    <!-- Defenders: LB · CB · CB · RB -->
+    <circle cx="12" cy="103" r="7" fill="${dC}" opacity="0.9"/>
+    <text x="12" y="107" text-anchor="middle" font-size="5.5" font-weight="800" fill="white">LB</text>
+    <circle cx="35" cy="110" r="7" fill="${dC}" opacity="0.9"/>
+    <text x="35" y="114" text-anchor="middle" font-size="5.5" font-weight="800" fill="white">CB</text>
+    <circle cx="65" cy="110" r="7" fill="${dC}" opacity="0.9"/>
+    <text x="65" y="114" text-anchor="middle" font-size="5.5" font-weight="800" fill="white">CB</text>
+    <circle cx="88" cy="103" r="7" fill="${dC}" opacity="0.9"/>
+    <text x="88" y="107" text-anchor="middle" font-size="5.5" font-weight="800" fill="white">RB</text>
+
+    <!-- GK -->
+    <circle cx="50" cy="143" r="7" fill="${gkC}" opacity="0.9"/>
+    <text x="50" y="147" text-anchor="middle" font-size="6" font-weight="800" fill="white">GK</text>
+
+    <text x="50" y="97" text-anchor="middle" font-size="5" fill="rgba(255,255,255,0.3)" font-style="italic">Opponent's end</text>
+    <text x="50" y="157" text-anchor="middle" font-size="5" fill="rgba(255,255,255,0.3)">Your end</text>
+  </svg>`;
+
+  el.innerHTML = pitchSvg;
+
+  // Legend
+  if (legendEl) {
+    legendEl.innerHTML = `
+      <div style="font-size:11px;font-weight:700;color:var(--muted);margin-bottom:4px;text-transform:uppercase;letter-spacing:.5px">Weakness</div>
+      ${[['GK','Goalkeeper',gkC,wsLabel(gk.weakness_score),gk],
+         ['D','Defenders',dC,wsLabel(d.weakness_score),d],
+         ['M','Midfielders & DMs',mC,wsLabel(m.weakness_score),m],
+         ['F','Strikers & Wingers',fC,wsLabel(f.weakness_score),f]].map(([code, label, col, lbl, score]) => `
+        <div class="pitch-legend-item">
+          <div class="pitch-legend-dot" style="background:${col}"></div>
+          <div>
+            <span style="font-weight:600;font-size:12px">${label}</span>
+            <span style="color:${col};font-size:11px;margin-left:4px">${lbl}</span>
+            ${score.chain_per90 != null ? `<div style="font-size:10px;color:var(--muted)">Chain/90: ${score.chain_per90?.toFixed(2)} · Avail: ${((score.avg_availability||0)*100).toFixed(0)}%</div>` : ''}
+          </div>
+        </div>`).join('')}
+      <div style="margin-top:8px;font-size:10px;color:var(--muted)">
+        <div style="display:flex;gap:6px;align-items:center"><div class="pitch-legend-dot" style="background:#4ade80"></div> Strong (&lt;20% weakness)</div>
+        <div style="display:flex;gap:6px;align-items:center;margin-top:2px"><div class="pitch-legend-dot" style="background:#facc15"></div> Average (20–32%)</div>
+        <div style="display:flex;gap:6px;align-items:center;margin-top:2px"><div class="pitch-legend-dot" style="background:#f87171"></div> Weak (&gt;32%)</div>
+      </div>
+    `;
+  }
+}
+
+// ── Insight ticker ─────────────────────────────────────────────────────────────
+function renderTicker(players) {
+  const wrap = document.getElementById('insightTicker');
+  if (!wrap || !players.length) return;
+
+  const items = [];
+  players.slice(0, 10).forEach(p => {
+    const flag = LEAGUE_FLAGS[p.league_code] || '';
+    const natFlag = NAT_FLAGS[p.nationality] || '';
+    if (p.trajectory === 'rising')
+      items.push(`🔥 <strong>${p.name}</strong> ${flag} — rising trajectory +${p.trajectory_pct?.toFixed(0)}%`);
+    if (p.contract_urgency === 'urgent' || p.contract_urgency === 'soon')
+      items.push(`⏰ <strong>${p.name}</strong> — contract expires ${p.contract_expires}`);
+    if (p.ml_confidence != null && p.ml_confidence >= 80)
+      items.push(`🤖 <strong>${p.name}</strong> — high ML confidence ${p.ml_confidence}%`);
+    if (p.form_trend === 'improving')
+      items.push(`📈 <strong>${p.name}</strong> ${flag} — improving form this season`);
+    if (p.age <= 22)
+      items.push(`🌟 <strong>${p.name}</strong> ${natFlag} — aged ${p.age}, high sell-on value`);
+  });
+
+  if (!items.length) { hide('insightTicker'); return; }
+  show('insightTicker');
+
+  // Double the items so the loop is seamless
+  const doubled = [...items, ...items];
+  wrap.className = 'ticker-wrap';
+  wrap.innerHTML = `
+    <div class="ticker-label">⚡ Scout Insights</div>
+    <div class="ticker-scroll">
+      ${doubled.map(i => `<span class="ticker-item">${i}</span><span style="color:var(--border);margin:0 8px">·</span>`).join('')}
+    </div>`;
+}
+</script>
+</body>
+</html>

@@ -1,0 +1,6 @@
+flask
+understat
+aiohttp
+requests
+beautifulsoup4
+pandas
